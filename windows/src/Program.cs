@@ -1,0 +1,268 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shell;
+using System.Windows.Threading;
+using Forms=System.Windows.Forms;
+
+namespace MeteoWindows;
+internal static class Program
+{
+    [STAThread] public static int Main(string[] args)
+    {
+        bool smoke=args.Length>0&&args[0]=="--smoke";
+        using var mutex=new Mutex(true,smoke?"Local\\MeteoWindows.Smoke":"Local\\MeteoWindows",out bool unique);
+        if(!unique){if(!smoke)MessageBox.Show("Météo Windows est déjà ouverte. Retrouve-la dans la zone de notification.","Météo Windows");return 0;}
+        var culture=CultureInfo.GetCultureInfo("fr-FR");
+        CultureInfo.DefaultThreadCurrentCulture=culture;CultureInfo.DefaultThreadCurrentUICulture=culture;
+        var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+        var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MeteoWindows");
+        if(smoke)folder=Path.Combine(Path.GetTempPath(),"MeteoWindows-smoke-"+Guid.NewGuid().ToString("N"));
+        using var controller=new Controller(app,folder,smoke);
+        app.Startup+=async (_,_)=>{
+            try {
+                controller.Start();
+                if(smoke) {await controller.Smoke(args.Length>1?args[1]:Path.Combine(folder,"smoke.png"));app.Shutdown(0);}
+            } catch(Exception e) {
+                if(smoke) {if(args.Length>2)File.WriteAllText(args[2],e.ToString());app.Shutdown(1);}
+                else {MessageBox.Show(e.Message,"Météo Windows",MessageBoxButton.OK,MessageBoxImage.Error);app.Shutdown(1);}
+            }
+        };
+        return app.Run();
+    }
+}
+internal sealed class Controller:IDisposable
+{
+    readonly Application app;readonly string folder;readonly bool demo; readonly WeatherClient client;
+    readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMinutes(1)};
+    readonly CancellationTokenSource lifetime=new();Forms.NotifyIcon? tray; Card? card; bool quitting,busy;
+    WeatherResult? result; bool hourly; DateTimeOffset nextRefresh=DateTimeOffset.MinValue;
+    public Preferences P {get;private set;}
+    public Controller(Application app,string folder,bool demo) {
+        this.app=app;this.folder=folder;this.demo=demo;P=demo?new Preferences():Preferences.Load(folder);client=new WeatherClient(folder);
+        timer.Tick+=async (_,_)=>{card?.Render(result,busy,hourly);if(DateTimeOffset.UtcNow>=nextRefresh)await Refresh();};
+    }
+    public void Start() {
+        CreateCard();
+        if(demo)return;
+        var icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+        tray=new Forms.NotifyIcon{Text="Météo Windows",Icon=icon??System.Drawing.SystemIcons.Application,Visible=true};
+        var menu=new Forms.ContextMenuStrip();
+        menu.Items.Add("Afficher",null,(_,_)=>app.Dispatcher.Invoke(Show));
+        menu.Items.Add("Configurer…",null,(_,_)=>app.Dispatcher.Invoke(Configure));
+        menu.Items.Add("Quitter",null,(_,_)=>app.Dispatcher.Invoke(Quit));
+        tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>app.Dispatcher.Invoke(Show);
+        timer.Start();_=Refresh();
+    }
+    void RememberLocation() {
+        if(card==null)return;P.Left=card.Left;P.Top=card.Top;
+    }
+    void CreateCard() {
+        var old=card;var left=P.Left;var top=P.Top;
+        var next=new Card(P,Show,Configure,Quit,()=>_=Refresh(),value=>{hourly=value;card?.Render(result,busy,hourly);});
+        card=next;app.MainWindow=next;
+        next.Render(result,busy,hourly);
+        next.Closing+=(_,e)=>{if(!quitting&&ReferenceEquals(card,next)){e.Cancel=true;RememberLocation();next.Hide();TrySave();}};
+        next.LocationChanged+=(_,_)=>{if(ReferenceEquals(card,next)&&next.IsVisible)RememberLocation();};
+        next.Show();next.Place(left,top);
+        if(old!=null)old.Close();
+    }
+    void Show() {if(card==null)return;card.Show();card.WindowState=WindowState.Normal;card.Activate();}
+    void TrySave(){if(!demo)try{P.Save(folder);}catch(IOException){}catch(UnauthorizedAccessException){}}
+    void Configure() {
+        if(card==null||busy)return;
+        RememberLocation();var w=new SettingsWindow(P){Owner=card};if(w.ShowDialog()!=true)return;
+        bool locationChanged=P.Key!=w.Result!.Key;P=w.Result!;
+        if(locationChanged)result=null;TrySave();CreateCard();if(locationChanged)_=Refresh();
+    }
+    async Task Refresh() {
+        if(busy||quitting)return;
+        if(demo){var now=DateTimeOffset.Now;result=new(WeatherData.Parse(WeatherData.Fixture(now),now,TimeZoneInfo.Local),now,"");card?.Render(result,false,hourly);return;}
+        busy=true;card?.Render(result,true,hourly);
+        nextRefresh=DateTimeOffset.UtcNow.AddMinutes(5);
+        try{result=await client.Refresh(P,lifetime.Token);}
+        catch(OperationCanceledException){}catch(Exception){result=new(result?.Forecast,result?.Updated??DateTimeOffset.MinValue,"Météo indisponible");}
+        finally{busy=false;if(!quitting)card?.Render(result,false,hourly);}
+    }
+    public async Task Smoke(string path) {
+        await Refresh();if(result?.Forecast?.Daily.Count!=6||result.Forecast.Hourly.Count!=6)throw new InvalidOperationException("Modèle incomplet");
+        card!.UpdateLayout();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        if(card.LayoutRows<10||card.ActualWidth<400||card.ActualHeight<300)throw new InvalidOperationException("Taille du panneau incorrecte");
+        var png=new PngBitmapEncoder();var bitmap=new RenderTargetBitmap((int)Math.Ceiling(card.ActualWidth),(int)Math.Ceiling(card.ActualHeight),96,96,PixelFormats.Pbgra32);
+        bitmap.Render(card);png.Frames.Add(BitmapFrame.Create(bitmap));Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);using(var stream=File.Create(path))png.Save(stream);
+        hourly=true; card.Render(result,false,hourly);card.UpdateLayout();if(card.ForecastCount!=6)throw new InvalidOperationException("Vue horaire");
+        int originalRows=card.LayoutRows; P.ShowDetails=false;P.ShowDaylight=false;P.ShowDecimals=true;card.Render(result,false,false);if(card.LayoutRows>originalRows-4)throw new InvalidOperationException("Configuration non appliquée");
+        var settings=new SettingsWindow(P);settings.Close();
+        P.Background=1;CreateCard();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        if(!card!.AllowsTransparency)throw new InvalidOperationException("Fond transparent");
+        P.Background=0;CreateCard();if(card!.AllowsTransparency)throw new InvalidOperationException("Fond standard");
+        quitting=true;card.Close();
+    }
+    void Quit(){quitting=true;RememberLocation();TrySave();app.Shutdown();}
+    public void Dispose(){timer.Stop();lifetime.Cancel();if(tray!=null){tray.Visible=false;tray.Dispose();}client.Dispose();lifetime.Dispose();}
+}
+internal sealed class Card:Window
+{
+    readonly Preferences p;readonly Action configure,refresh;readonly Action<bool> toggle;
+    readonly Border surface;readonly StackPanel content;readonly bool requestedGlass;
+    bool nativeGlass;bool highContrast=>SystemParameters.HighContrast;
+    public int LayoutRows {get;private set;} public int ForecastCount {get;private set;}
+    static SolidColorBrush Brush(string color)=>(SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
+    Brush Fg=>highContrast?SystemColors.WindowTextBrush:Brush("#FFF5F5F5");
+    Brush Muted=>highContrast?SystemColors.GrayTextBrush:Brush("#FFCCCCD4");
+    Brush Accent=>highContrast?SystemColors.HighlightBrush:Brush("#FF35A4D3");
+    public Card(Preferences prefs,Action show,Action configure,Action quit,Action refresh,Action<bool> toggle) {
+        p=prefs;this.configure=configure;this.refresh=refresh;this.toggle=toggle;requestedGlass=p.Background==2;
+        Title="Météo Windows";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;
+        AllowsTransparency=p.Background==1 && !highContrast;
+        Background=Brushes.Transparent;SizeToContent=SizeToContent.Height;Width=p.Width;MinWidth=400;MaxWidth=850;Topmost=p.Topmost;
+        FontFamily=new FontFamily("Segoe UI");FontSize=17;
+        surface=new Border{BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(10,12,10,14),SnapsToDevicePixels=true};
+        content=new StackPanel{Orientation=Orientation.Vertical};
+        surface.Child=content; Content=surface;
+        ContextMenu=new ContextMenu();
+        AddMenu("Configurer…",configure);AddMenu("Actualiser",refresh);AddMenu("Quitter",quit);
+        SourceInitialized+=(_,_)=>ApplyBackdrop();
+        surface.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed){try{DragMove();}catch(InvalidOperationException){}}};
+        ApplyColor();
+    }
+    void AddMenu(string title,Action a){var item=new MenuItem{Header=title};item.Click+=(_,_)=>a();ContextMenu.Items.Add(item);}
+    public void Place(double? left,double? top) {
+        var screens=Forms.Screen.AllScreens;var dpi=VisualTreeHelper.GetDpi(this);
+        bool inArea=left.HasValue&&top.HasValue&&double.IsFinite(left.Value)&&double.IsFinite(top.Value)&&screens.Any(s=>{
+            var b=s.WorkingArea;return left.Value*dpi.DpiScaleX>=b.Left-20&&left.Value*dpi.DpiScaleX+Math.Min(120,Width*dpi.DpiScaleX)<b.Right&&top.Value*dpi.DpiScaleY>=b.Top-20&&top.Value*dpi.DpiScaleY+50<b.Bottom;});
+        if(inArea){Left=left!.Value;Top=top!.Value;}else{var area=SystemParameters.WorkArea;Left=Math.Max(area.Left+12,area.Right-Width-18);Top=area.Top+18;}
+    }
+    void ApplyBackdrop(){
+        if(AllowsTransparency)return;
+        var handle=new WindowInteropHelper(this).Handle;
+        int corner=2;
+        if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))DwmSetWindowAttribute(handle,33,ref corner,4);
+        if(!requestedGlass||highContrast||!OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)){ApplyColor();return;}
+        try {
+            var source=HwndSource.FromHwnd(handle);
+            if(source?.CompositionTarget==null){ApplyColor();return;}
+            var margins=new Margins{Left=-1,Right=-1,Top=-1,Bottom=-1};int useDark=1,acrylic=3;
+            DwmSetWindowAttribute(handle,20,ref useDark,4);
+            var extension=DwmExtendFrameIntoClientArea(handle,ref margins);
+            nativeGlass=extension==0&&DwmSetWindowAttribute(handle,38,ref acrylic,4)==0;
+            if(nativeGlass)source.CompositionTarget.BackgroundColor=Colors.Transparent;
+        }catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
+        ApplyColor();
+    }
+    void ApplyColor(){
+        if(highContrast){surface.Background=SystemColors.WindowBrush;surface.BorderBrush=SystemColors.WindowTextBrush;return;}
+        if(p.Background==1){surface.Background=Brushes.Transparent;surface.BorderBrush=Brushes.Transparent;return;}
+        surface.BorderBrush=Brush("#55A5A6B1");
+        surface.Background=nativeGlass?new SolidColorBrush(Color.FromArgb((byte)(30+p.Intensity*1.25),29,28,40)):Brush("#F02A2937");
+    }
+    [StructLayout(LayoutKind.Sequential)]struct Margins {public int Left,Right,Top,Bottom;}
+    [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
+    [DllImport("dwmapi.dll")]static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd,ref Margins margins);
+    TextBlock T(string s,double size=17,bool muted=false,bool bold=false) => new(){Text=s,FontSize=size,Foreground=muted?Muted:Fg,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
+    static Grid Grid2(params GridLength[] widths){var g=new Grid();foreach(var w in widths)g.ColumnDefinitions.Add(new ColumnDefinition{Width=w});return g;}
+    static void Add(Grid g,UIElement item,int col){Grid.SetColumn(item,col);g.Children.Add(item);}
+    static readonly GridLength Star=new(1,GridUnitType.Star),Auto=GridLength.Auto;
+    static readonly Dictionary<string,BitmapImage> Images=new();
+    static Image Icon(string code,int size){
+        var img=new Image{Width=size,Height=size,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};
+        if(!System.Text.RegularExpressions.Regex.IsMatch(code??"","^[a-z_]{1,48}$"))return img;
+        try {
+            if(!Images.TryGetValue(code!,out var b)){b=new BitmapImage(new Uri("pack://application:,,,/Assets/"+code+".png"));b.Freeze();Images[code!]=b;}
+            img.Source=b;
+        }catch(IOException){}catch(NotSupportedException){}
+        return img;
+    }
+    Button Button(string label,Action action,bool selected=false,bool refreshButton=false){
+        var b=new Button{Content=label,FontFamily=refreshButton?new FontFamily("Segoe MDL2 Assets"):FontFamily,FontSize=refreshButton?19:17,Height=refreshButton?32:38,MinWidth=refreshButton?32:0,Foreground=Fg,
+            Padding=new Thickness(4),Background=highContrast?SystemColors.ControlBrush:selected?Brush("#FF2B5970"):refreshButton?Brushes.Transparent:Brush("#FF2B2D31"),
+            BorderBrush=selected?Accent:refreshButton?Brushes.Transparent:Brush("#FF55565E"),BorderThickness=new Thickness(1),Cursor=Cursors.Hand};
+        var border=new FrameworkElementFactory(typeof(Border));border.SetValue(Border.CornerRadiusProperty,new CornerRadius(5));border.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});border.SetBinding(Border.BorderBrushProperty,new System.Windows.Data.Binding("BorderBrush"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});border.SetBinding(Border.BorderThicknessProperty,new System.Windows.Data.Binding("BorderThickness"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});
+        var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Center);presenter.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);border.AppendChild(presenter);
+        var template=new ControlTemplate(typeof(Button)){VisualTree=border};
+        var hover=new Trigger{Property=IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Control.BorderBrushProperty,Accent));template.Triggers.Add(hover);
+        var disabled=new Trigger{Property=IsEnabledProperty,Value=false};disabled.Setters.Add(new Setter(OpacityProperty,.55));template.Triggers.Add(disabled);b.Template=template;b.Click+=(_,_)=>action();return b;
+    }
+    void Row(UIElement item,double bottom=4){if(item is FrameworkElement e)e.Margin=new Thickness(0,0,0,bottom);content.Children.Add(item);LayoutRows++;}
+    void Detail(string icon,string title,string value) {
+        var g=Grid2(new GridLength(30),Star,Auto);Add(g,Icon(icon,22),0);Add(g,T(title),1);Add(g,T(value),2);Row(g,5);
+    }
+    public void Render(WeatherResult? result,bool busy,bool hourly){
+        content.Children.Clear();LayoutRows=0;ForecastCount=0;int digits=p.ShowDecimals?1:0;var f=result?.Forecast;
+        var refreshButton=Button("\uE72C",refresh,false,true);refreshButton.IsEnabled=!busy;refreshButton.ToolTip="Actualiser les prévisions. Le cache du fournisseur reste respecté.";AutomationProperties.SetName(refreshButton,"Actualiser les prévisions");
+        if(p.ShowTitle){var h=Grid2(Star,Auto);Add(h,T(p.Place,18,false,true),0);Add(h,refreshButton,1);Row(h,16);}
+        var main=Grid2(new GridLength(80),Star,Auto,Auto);
+        Add(main,Icon(f?.Symbol??"unknown",66),0);var conditions=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var condition=T(f?.Condition??"Météo",24);condition.TextWrapping=TextWrapping.Wrap;conditions.Children.Add(condition);
+        string age="Chargement…";if(result!=null&&result.Updated!=DateTimeOffset.MinValue){var n=Math.Max(0,(int)(DateTimeOffset.UtcNow-result.Updated).TotalMinutes);age=n<1?"À l’instant":n<60?$"Il y a {n} min":$"Il y a {n/60} h";}
+        if(busy)age="Actualisation…";else if(!string.IsNullOrEmpty(result?.Message))age=result.Message;
+        var info=T(age,14,true);info.TextWrapping=TextWrapping.Wrap;conditions.Children.Add(info);Add(main,conditions,1);
+        var temp=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};
+        temp.Children.Add(T(WeatherData.Temperature(f?.Temperature,digits),26));
+        if(f?.Daily.FirstOrDefault() is Day d){var range=T(WeatherData.Degrees(d.High,digits)+" / "+WeatherData.Degrees(d.Low,digits),15,true);range.HorizontalAlignment=HorizontalAlignment.Right;if(d.Partial)range.ToolTip="Minima et maxima disponibles pour le reste de la journée.";temp.Children.Add(range);}
+        Add(main,temp,2);if(!p.ShowTitle)Add(main,refreshButton,3);Row(main,22);
+        if(p.ShowDetails){Detail("pressure","Pression atmosphérique",f?.Pressure is double pr?WeatherData.Number(pr,digits)+" hPa":"—");Detail("humidity","Humidité",f?.Humidity is double hum?WeatherData.Number(hum,0)+" %":"—");Detail("wind","Vitesse du vent",f?.Wind is double wind?WeatherData.Number(wind,digits)+" km/h"+(string.IsNullOrEmpty(f.Direction)?"":" ("+f.Direction+")"):"—");}
+        if(p.ShowDaylight)Detail("daylight","Durée du jour",WeatherData.DaylightText(DateTime.Now,p.Latitude));
+        if(p.ShowForecast){
+            var tabs=Grid2(Star,Star);Add(tabs,Button("Quotidienne",()=>toggle(false),!hourly),0);Add(tabs,Button("Heure par heure",()=>toggle(true),hourly),1);tabs.Margin=new Thickness(0,5,0,7);Row(tabs,5);
+            if(f!=null) {
+                var forecasts=new UniformGrid{Rows=1,Columns=6};
+                void Cell(DateTimeOffset when,string symbol,double t,double? low,bool partial) {
+                    var c=new StackPanel{HorizontalAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(0,1,0,2)};
+                    void Center(TextBlock txt){txt.HorizontalAlignment=HorizontalAlignment.Center;c.Children.Add(txt);}
+                    DateTime date=when.ToLocalTime().DateTime;Center(T(hourly?date.ToString("HH:mm"):WeatherData.DayLabel(date),15));
+                    var image=Icon(symbol,36);image.Margin=new Thickness(0,4,0,7);c.Children.Add(image);
+                    Center(T(WeatherData.Degrees(t,digits),17));
+                    if(!hourly){Center(T(WeatherData.Degrees(low,digits),16,true));if(p.ShowDaylight)Center(T(WeatherData.DaylightText(date,p.Latitude),14,true));}
+                    if(partial)c.ToolTip="Minima et maxima des heures restant à venir.";forecasts.Children.Add(c);ForecastCount++;
+                }
+                if(hourly){foreach(var v in f.Hourly)Cell(v.Time,v.Symbol,v.Temperature,null,false);}else foreach(var v in f.Daily)Cell(v.Time,v.Symbol,v.High,v.Low,v.Partial);
+                Row(forecasts,2);
+            }
+        }
+        // Le nombre inclut les lignes logiques du bulletin (titre, état, détails, onglets et cellules).
+        LayoutRows+=ForecastCount;
+    }
+}
+internal sealed class SettingsWindow:Window
+{
+    public Preferences? Result{get;private set;}
+    public SettingsWindow(Preferences p){
+        Title="Configurer Météo Windows";Width=495;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
+        var root=new StackPanel{Margin=new Thickness(16),Orientation=Orientation.Vertical};Content=root;
+        TextBox Input(string title,string value){root.Children.Add(new TextBlock{Text=title,Margin=new Thickness(0,4,0,2)});var input=new TextBox{Text=value,Padding=new Thickness(5)};root.Children.Add(input);return input;}
+        CheckBox Check(string label,bool value){var c=new CheckBox{Content=label,IsChecked=value,Margin=new Thickness(0,4,0,2)};root.Children.Add(c);return c;}
+        var place=Input("Lieu",p.Place);var lat=Input("Latitude (−90 à 90)",p.Latitude);var lon=Input("Longitude (−180 à 180)",p.Longitude); var alt=Input("Altitude (m)",p.Altitude.ToString(CultureInfo.InvariantCulture));
+        var title=Check("Afficher le nom du lieu",p.ShowTitle);var details=Check("Afficher pression, humidité et vent",p.ShowDetails);var daylight=Check("Afficher la durée du jour",p.ShowDaylight);var forecast=Check("Afficher les prévisions",p.ShowForecast);var decimals=Check("Afficher une décimale",p.ShowDecimals);
+        root.Children.Add(new TextBlock{Text="Fond du widget",Margin=new Thickness(0,7,0,3)});
+        var background=new ComboBox{ItemsSource=new[]{"Standard","Aucun fond","Verre dépoli (acrylique Windows)"},SelectedIndex=p.Background};root.Children.Add(background);
+        root.Children.Add(new TextBlock{Text="Intensité de la teinte du verre (le flou est géré par Windows)",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
+        var tint=new Slider{Minimum=0,Maximum=100,Value=p.Intensity,TickFrequency=5,IsSnapToTickEnabled=true};root.Children.Add(tint);
+        root.Children.Add(new TextBlock{Text="Largeur du widget",Margin=new Thickness(0,5,0,0)});var width=new Slider{Minimum=400,Maximum=850,Value=p.Width,TickFrequency=10,IsSnapToTickEnabled=true};root.Children.Add(width);
+        var top=Check("Toujours au premier plan",p.Topmost);
+        var credits=new TextBlock{Text="Données : MET Norway (CC BY 4.0). Prévisions agrégées localement ; durée théorique du jour. Icônes MET Norway (MIT).",TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,8,0,4)};root.Children.Add(credits);
+        var links=new TextBlock();foreach(var pair in new[]{("MET Norway","https://api.met.no/doc/License"),("Licence CC BY 4.0","https://creativecommons.org/licenses/by/4.0/")}) {var hyperlink=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(pair.Item1)){NavigateUri=new Uri(pair.Item2)};hyperlink.RequestNavigate+=(_,e)=>Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri){UseShellExecute=true});links.Inlines.Add(hyperlink);links.Inlines.Add("   ");}root.Children.Add(links);
+        var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
+        var ok=new Button{Content="Enregistrer",IsDefault=true,Padding=new Thickness(14,5,14,5)};var cancel=new Button{Content="Annuler",IsCancel=true,Padding=new Thickness(14,5,14,5),Margin=new Thickness(8,0,0,0)};actions.Children.Add(ok);actions.Children.Add(cancel);root.Children.Add(actions);
+        ok.Click+=(_,_)=>{
+            try{
+                if(!int.TryParse(alt.Text,out int altitude)||string.IsNullOrWhiteSpace(place.Text)||place.Text.Trim().Length>80)throw new FormatException("Lieu ou altitude invalide");
+                var newPrefs=new Preferences{Place=place.Text.Trim(),Latitude=lat.Text.Trim(),Longitude=lon.Text.Trim(),Altitude=altitude,ShowTitle=title.IsChecked==true,ShowDetails=details.IsChecked==true,ShowDaylight=daylight.IsChecked==true,ShowForecast=forecast.IsChecked==true,ShowDecimals=decimals.IsChecked==true,Background=background.SelectedIndex,Intensity=(int)tint.Value,Width=width.Value,Topmost=top.IsChecked==true,Left=p.Left,Top=p.Top};
+                _=newPrefs.Key;Result=newPrefs;DialogResult=true;
+            }catch(FormatException e){MessageBox.Show(e.Message,"Coordonnées",MessageBoxButton.OK,MessageBoxImage.Warning);}
+        };
+    }
+}
