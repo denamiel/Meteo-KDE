@@ -69,6 +69,14 @@ PlasmoidItem {
                     if(object.cfg_place==="Essai" && object.cfg_latitude==="45.68" && object.cfg_longitude==="6.39" && object.cfg_altitude===340 && object.cfg_showDetails && !object.cfg_showTitle && object.cfg_showForecast && !object.cfg_showDecimals && object.cfg_showDaylight && object.cfg_backgroundMode===2 && object.cfg_blurStrength===55)
                         console.info("METEO_KDE_SMOKE configuration")
                     else console.error("METEO_KDE_SMOKE configuration échouée")
+                    var percentOk = object.blurPercentageText === "55 %"
+                    object.cfg_blurStrength=0
+                    percentOk = percentOk && object.blurPercentageText === "0 %"
+                    object.cfg_blurStrength=100
+                    percentOk = percentOk && object.blurPercentageText === "100 %"
+                    object.cfg_blurStrength=55
+                    if (percentOk && object.blurPercentageText === "55 %") console.info("METEO_KDE_SMOKE blur percentage")
+                    else console.error("METEO_KDE_SMOKE pourcentage échoué")
                     if(Data.daylightMinutes(new Date(2026,11,28).getTime(),"45.68") > 500 && Data.daylightMinutes(new Date(2026,11,28).getTime(),"45.68") < 560) console.info("METEO_KDE_SMOKE daylight")
                     object.cfg_showDecimals=true
                     if(object.cfg_showDecimals) {
