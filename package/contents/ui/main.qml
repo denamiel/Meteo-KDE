@@ -165,8 +165,15 @@ PlasmoidItem {
             ColumnLayout {
                 spacing:0;Layout.alignment:Qt.AlignVCenter
                 PC.Label { text:root.forecast?root.temp(root.forecast.temperature):"—";font.pointSize:Kirigami.Theme.defaultFont.pointSize*1.5;Layout.alignment:Qt.AlignRight }
-                PC.Label { text:root.forecast && root.forecast.daily.length?root.degree(root.forecast.daily[0].high)+" / "+root.degree(root.forecast.daily[0].low):"";opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.alignment:Qt.AlignRight }
+                PC.Label {
+                    text:root.forecast && root.forecast.daily.length?root.degree(root.forecast.daily[0].high)+" / "+root.degree(root.forecast.daily[0].low):""
+                    opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.alignment:Qt.AlignRight
+                    HoverHandler { id: rangeHover }
+                    QQC2.ToolTip.visible: rangeHover.hovered && !!root.forecast && root.forecast.daily.length>0 && !!root.forecast.daily[0].partial
+                    QQC2.ToolTip.text: "Prévisions des températures minimale et maximale pour les heures restant à venir aujourd’hui."
+                }
             }
+            PC.ToolButton { visible:!Plasmoid.configuration.showTitle;icon.name:"view-refresh";text:"Actualiser";display:QQC2.AbstractButton.IconOnly;enabled:!provider.busy;onClicked:provider.refresh(); Accessible.name:"Actualiser les prévisions" }
         }
         ColumnLayout {
             visible:Plasmoid.configuration.showDetails; Layout.fillWidth:true;spacing:Kirigami.Units.smallSpacing
@@ -178,11 +185,6 @@ PlasmoidItem {
         ColumnLayout {
             visible:Plasmoid.configuration.showForecast
             Layout.fillWidth:true;spacing:Kirigami.Units.smallSpacing
-            RowLayout {
-                Layout.fillWidth:true
-                PC.Label { text:"Prévisions"; Layout.fillWidth:true }
-                PC.ToolButton { visible:!Plasmoid.configuration.showTitle;icon.name:"view-refresh";text:"Actualiser";display:QQC2.AbstractButton.IconOnly;enabled:!provider.busy;onClicked:provider.refresh() }
-            }
             RowLayout {
                 Layout.fillWidth:true;spacing:0
                 PC.Button { text:"Quotidienne"; checkable:true;checked:!root.hourly;Layout.fillWidth:true;onClicked:root.hourly=false }
@@ -196,7 +198,10 @@ PlasmoidItem {
                         required property var modelData
                         Layout.fillWidth:true;Layout.minimumWidth:0
                         spacing:0
-                        PC.Label { text:(root.hourly?Qt.formatDateTime(new Date(modelData.time),"hh:mm"):Data.dayLabel(modelData.time)+(modelData.partial?"*":""));Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;font.pointSize:Kirigami.Theme.smallFont.pointSize }
+                        HoverHandler { id: dayHover }
+                        QQC2.ToolTip.visible: dayHover.hovered && !root.hourly && !!modelData.partial
+                        QQC2.ToolTip.text: "Aujourd’hui, les températures minimale et maximale portent uniquement sur les heures restant à venir."
+                        PC.Label { text:(root.hourly?Qt.formatDateTime(new Date(modelData.time),"hh:mm"):Data.dayLabel(modelData.time));Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;font.pointSize:Kirigami.Theme.smallFont.pointSize }
                         WeatherIcon { extent:Kirigami.Units.iconSizes.medium;symbol:modelData.symbol;Layout.alignment:Qt.AlignHCenter }
                         PC.Label { text:root.degree(root.hourly?modelData.temperature:modelData.high);Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter }
                         PC.Label { visible:!root.hourly;text:root.degree(modelData.low);opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter }
@@ -204,10 +209,8 @@ PlasmoidItem {
                     }
                 }
             }
-            PC.Label { visible:!root.hourly && !!root.forecast && root.forecast.daily.length>0 && root.forecast.daily[0].partial; text:"* Aujourd’hui : période restante"; opacity:.65; font.pointSize:Kirigami.Theme.smallFont.pointSize; Layout.fillWidth:true; wrapMode:Text.WordWrap }
             PC.Label { visible:!root.forecast; text:provider.message;wrapMode:Text.WordWrap;Layout.fillWidth:true;opacity:.7 }
         }
-        PC.Label { text:"Prévisions : MET Norway (met.no)";opacity:.6;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap }
         }
     }
 }

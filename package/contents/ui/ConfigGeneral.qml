@@ -27,4 +27,13 @@ Kirigami.FormLayout {
     QQC2.Slider { id: blurLevel; Kirigami.FormData.label: "Intensité du flou :"; from:0; to:100; stepSize:5; snapMode:QQC2.Slider.SnapAlways; visible:background.currentIndex===2; Layout.fillWidth:true; Accessible.name:"Intensité du flou" }
     QQC2.Label { visible:background.currentIndex===2; text:"Le verre dépoli floute uniquement le papier peint situé derrière le widget sur le bureau. Si l’effet graphique est indisponible, le fond Plasma reste utilisé."; wrapMode:Text.Wrap; Layout.preferredWidth:Kirigami.Units.gridUnit*20; Layout.fillWidth:true }
     QQC2.Label { text: "Les coordonnées saisies sont envoyées à MET Norway. Le centre approximatif d’une commune suffit."; wrapMode: Text.Wrap; Layout.preferredWidth: Kirigami.Units.gridUnit * 20; Layout.fillWidth: true }
+    QQC2.Label {
+        Kirigami.FormData.label: "Source des prévisions :"
+        textFormat: Text.RichText
+        text: "Données de l’Institut météorologique norvégien (<a href=\"https://api.met.no/weatherapi/locationforecast/2.0/documentation\">MET Norway</a>), sous licence <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>. Les données sont agrégées par jour ; la durée astronomique du jour est calculée localement."
+        onLinkActivated: link => Qt.openUrlExternally(link)
+        wrapMode: Text.Wrap
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+        Layout.fillWidth: true
+    }
 }

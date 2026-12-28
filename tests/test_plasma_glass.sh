@@ -3,7 +3,13 @@ set -euo pipefail
 export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-meteotest
 export XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=KDE
 unset DISPLAY
-kwin_wayland --virtual --width 1280 --height 800 --socket "$WAYLAND_DISPLAY" --no-lockscreen --no-global-shortcuts > kwin-glass.log 2>&1 &
+## The packaged compositor may carry CAP_SYS_NICE, unavailable in the disposable container.
+## Copy without elevated file capabilities; no additional privileges are granted.
+install -m 0755 "$(command -v kwin_wayland)" "$XDG_RUNTIME_DIR/kwin_wayland"
+if command -v getcap >/dev/null; then
+    test -z "$(getcap "$XDG_RUNTIME_DIR/kwin_wayland")"
+fi
+"$XDG_RUNTIME_DIR/kwin_wayland" --virtual --width 1280 --height 800 --socket "$WAYLAND_DISPLAY" --no-lockscreen --no-global-shortcuts > kwin-glass.log 2>&1 &
 kwinpid=$!
 shellpid=
 trap 'if [[ -n "$shellpid" ]]; then kill "$shellpid" 2>/dev/null || true; fi; kill "$kwinpid" 2>/dev/null || true; cat kwin-glass.log; if [[ -f plasma-glass.log ]]; then cat plasma-glass.log; fi' EXIT
