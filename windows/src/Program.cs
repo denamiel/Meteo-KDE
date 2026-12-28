@@ -73,7 +73,7 @@ internal sealed class Controller:IDisposable
     }
     void CreateCard() {
         var old=card;var left=P.Left;var top=P.Top;
-        var next=new Card(P,Show,Configure,Quit,()=>_=Refresh(),value=>{hourly=value;card?.Render(result,busy,hourly);});
+        var next=new Card(P,Show,Configure,Quit,()=>_=Refresh(),value=>{hourly=value;card?.Render(result,busy,hourly);},demo);
         card=next;app.MainWindow=next;
         next.Render(result,busy,hourly);
         next.Closing+=(_,e)=>{if(!quitting&&ReferenceEquals(card,next)){e.Cancel=true;RememberLocation();next.Hide();TrySave();}};
@@ -101,12 +101,14 @@ internal sealed class Controller:IDisposable
     public async Task Smoke(string path) {
         await Refresh();if(result?.Forecast?.Daily.Count!=6||result.Forecast.Hourly.Count!=6)throw new InvalidOperationException("Modèle incomplet");
         card!.UpdateLayout();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        string glassReport=FrostedWallpaper.Validate(); File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "meteo-glass-test.txt"), glassReport+" ; API papier peint runner : "+(new WallpaperReader().Read()!=null?"image disponible":"aucune image disponible")); card.RefreshWallpaper(); if (!card.GlassReady) throw new InvalidOperationException("Vrai fond flouté non chargé");
         if(card.LayoutRows<10||card.ActualWidth<400||card.ActualHeight<300)throw new InvalidOperationException("Taille du panneau incorrecte");
         var png=new PngBitmapEncoder();var bitmap=new RenderTargetBitmap((int)Math.Ceiling(card.ActualWidth),(int)Math.Ceiling(card.ActualHeight),96,96,PixelFormats.Pbgra32);
         bitmap.Render(card);png.Frames.Add(BitmapFrame.Create(bitmap));Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);using(var stream=File.Create(path))png.Save(stream);
         hourly=true; card.Render(result,false,hourly);card.UpdateLayout();if(card.ForecastCount!=6)throw new InvalidOperationException("Vue horaire");
         int originalRows=card.LayoutRows; P.ShowDetails=false;P.ShowDaylight=false;P.ShowDecimals=true;card.Render(result,false,false);if(card.LayoutRows>originalRows-4)throw new InvalidOperationException("Configuration non appliquée");
         var settings=new SettingsWindow(P);settings.Close();
+        card.ForceFallbackForTest();if(card.GlassReady)throw new InvalidOperationException("Repli fond incorrect");
         P.Background=1;CreateCard();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         if(!card!.AllowsTransparency)throw new InvalidOperationException("Fond transparent");
         P.Background=0;CreateCard();if(card!.AllowsTransparency)throw new InvalidOperationException("Fond standard");
@@ -118,17 +120,22 @@ internal sealed class Controller:IDisposable
 internal sealed class Card:Window
 {
     readonly Preferences p;readonly Action configure,refresh;readonly Action<bool> toggle;
-    readonly Border surface;readonly StackPanel content;readonly bool requestedGlass;
-    bool nativeGlass;bool highContrast=>SystemParameters.HighContrast;
+    readonly Border surface;readonly StackPanel content;readonly bool requestedGlass,demo;
+    readonly WallpaperReader wallpaperReader=new();
+    readonly DispatcherTimer relocation=new(){Interval=TimeSpan.FromMilliseconds(140)};
+    readonly DispatcherTimer wallpaperPoll=new(){Interval=TimeSpan.FromSeconds(15)};
+    WallScene? wallpaper;DateTime lastRead=DateTime.MinValue;
+    public bool GlassReady {get;private set;}
+    bool highContrast=>SystemParameters.HighContrast;
     public int LayoutRows {get;private set;} public int ForecastCount {get;private set;}
     static SolidColorBrush Brush(string color)=>(SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
     Brush Fg=>highContrast?SystemColors.WindowTextBrush:Brush("#FFF5F5F5");
     Brush Muted=>highContrast?SystemColors.GrayTextBrush:Brush("#FFCCCCD4");
     Brush Accent=>highContrast?SystemColors.HighlightBrush:Brush("#FF35A4D3");
-    public Card(Preferences prefs,Action show,Action configure,Action quit,Action refresh,Action<bool> toggle) {
-        p=prefs;this.configure=configure;this.refresh=refresh;this.toggle=toggle;requestedGlass=p.Background==2;
+    public Card(Preferences prefs,Action show,Action configure,Action quit,Action refresh,Action<bool> toggle,bool demo=false) {
+        this.demo=demo;p=prefs;this.configure=configure;this.refresh=refresh;this.toggle=toggle;requestedGlass=p.Background==2;
         Title="Météo Windows";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;
-        AllowsTransparency=p.Background==1 && !highContrast;
+        AllowsTransparency=p.Background!=0 && !highContrast;
         Background=Brushes.Transparent;SizeToContent=SizeToContent.Height;Width=p.Width;MinWidth=400;MaxWidth=850;Topmost=p.Topmost;
         FontFamily=new FontFamily("Segoe UI");FontSize=17;
         surface=new Border{BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(10,12,10,14),SnapsToDevicePixels=true};
@@ -136,7 +143,22 @@ internal sealed class Card:Window
         surface.Child=content; Content=surface;
         ContextMenu=new ContextMenu();
         AddMenu("Configurer…",configure);AddMenu("Actualiser",refresh);AddMenu("Quitter",quit);
-        SourceInitialized+=(_,_)=>ApplyBackdrop();
+        if(requestedGlass){
+            ContextMenu.Items.Add(new Separator());
+            var glassStatus=new MenuItem{IsEnabled=false};
+            ContextMenu.Items.Add(glassStatus);
+            ContextMenu.Opened+=(_,_)=>glassStatus.Header=GlassReady?"Verre dépoli : papier peint chargé":"Verre dépoli : fond standard de secours";
+        }
+        SourceInitialized+=(_,_)=>ApplyCorner();
+        if(requestedGlass){
+            relocation.Tick+=(_,_)=>{relocation.Stop();RefreshWallpaper();};
+            wallpaperPoll.Tick+=(_,_)=>{lastRead=DateTime.MinValue;ScheduleWallpaper();};
+            LocationChanged+=(_,_)=>ScheduleWallpaper();
+            SizeChanged+=(_,_)=>ScheduleWallpaper();
+            Loaded+=(_,_)=>ScheduleWallpaper();
+            IsVisibleChanged+=(_,_)=>{if(IsVisible){wallpaperPoll.Start();ScheduleWallpaper();}else{relocation.Stop();wallpaperPoll.Stop();}};
+            Closed+=(_,_)=>{relocation.Stop();wallpaperPoll.Stop();};
+        }
         surface.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed){try{DragMove();}catch(InvalidOperationException){}}};
         ApplyColor();
     }
@@ -147,32 +169,38 @@ internal sealed class Card:Window
             var b=s.WorkingArea;return left.Value*dpi.DpiScaleX>=b.Left-20&&left.Value*dpi.DpiScaleX+Math.Min(120,Width*dpi.DpiScaleX)<b.Right&&top.Value*dpi.DpiScaleY>=b.Top-20&&top.Value*dpi.DpiScaleY+50<b.Bottom;});
         if(inArea){Left=left!.Value;Top=top!.Value;}else{var area=SystemParameters.WorkArea;Left=Math.Max(area.Left+12,area.Right-Width-18);Top=area.Top+18;}
     }
-    void ApplyBackdrop(){
+    void ApplyCorner(){
         if(AllowsTransparency)return;
-        var handle=new WindowInteropHelper(this).Handle;
-        int corner=2;
-        if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))DwmSetWindowAttribute(handle,33,ref corner,4);
-        if(!requestedGlass||highContrast||!OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)){ApplyColor();return;}
-        try {
-            var source=HwndSource.FromHwnd(handle);
-            if(source?.CompositionTarget==null){ApplyColor();return;}
-            var margins=new Margins{Left=-1,Right=-1,Top=-1,Bottom=-1};int useDark=1,acrylic=3;
-            DwmSetWindowAttribute(handle,20,ref useDark,4);
-            var extension=DwmExtendFrameIntoClientArea(handle,ref margins);
-            nativeGlass=extension==0&&DwmSetWindowAttribute(handle,38,ref acrylic,4)==0;
-            if(nativeGlass)source.CompositionTarget.BackgroundColor=Colors.Transparent;
-        }catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
-        ApplyColor();
+        if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000)){
+            int corner=2;DwmSetWindowAttribute(new WindowInteropHelper(this).Handle,33,ref corner,4);
+        }
     }
+    void ScheduleWallpaper(){if(requestedGlass&&IsVisible){relocation.Stop();relocation.Start();}}
+    public void RefreshWallpaper(){
+        if(!requestedGlass||!IsVisible||highContrast){ApplyColor();return;}
+        try{
+            if(surface.ActualWidth<1||surface.ActualHeight<1)return;
+            var at=surface.PointToScreen(new Point(0,0));var dpi=VisualTreeHelper.GetDpi(surface);
+            var region=new Rect(at.X,at.Y,surface.ActualWidth*dpi.DpiScaleX,surface.ActualHeight*dpi.DpiScaleY);
+            if(demo)wallpaper=FrostedWallpaper.Fixture(new Rect(region.X-300,region.Y-300,region.Width+600,region.Height+600),false);
+            else if(DateTime.UtcNow-lastRead>TimeSpan.FromSeconds(10)){
+                wallpaper=wallpaperReader.Read();lastRead=DateTime.UtcNow;
+            }
+            var image=FrostedWallpaper.Sample(wallpaper,region,p.Intensity,dpi.DpiScaleX);
+            if(image==null){ApplyColor();return;}
+            surface.Background=new ImageBrush(image){Stretch=Stretch.Fill};
+            surface.BorderBrush=Brush("#55A5A6B1");GlassReady=true;
+        }catch(Exception e) when(e is InvalidOperationException or ArgumentException or IOException or COMException){ApplyColor();}
+    }
+    public void ForceFallbackForTest(){if(demo)ApplyColor();}
     void ApplyColor(){
+        GlassReady=false;
         if(highContrast){surface.Background=SystemColors.WindowBrush;surface.BorderBrush=SystemColors.WindowTextBrush;return;}
         if(p.Background==1){surface.Background=Brushes.Transparent;surface.BorderBrush=Brushes.Transparent;return;}
         surface.BorderBrush=Brush("#55A5A6B1");
-        surface.Background=nativeGlass?new SolidColorBrush(Color.FromArgb((byte)(30+p.Intensity*1.25),29,28,40)):Brush("#F02A2937");
+        surface.Background=Brush("#F02A2937");
     }
-    [StructLayout(LayoutKind.Sequential)]struct Margins {public int Left,Right,Top,Bottom;}
     [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
-    [DllImport("dwmapi.dll")]static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd,ref Margins margins);
     TextBlock T(string s,double size=17,bool muted=false,bool bold=false) => new(){Text=s,FontSize=size,Foreground=muted?Muted:Fg,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
     static Grid Grid2(params GridLength[] widths){var g=new Grid();foreach(var w in widths)g.ColumnDefinitions.Add(new ColumnDefinition{Width=w});return g;}
     static void Add(Grid g,UIElement item,int col){Grid.SetColumn(item,col);g.Children.Add(item);}
@@ -248,8 +276,8 @@ internal sealed class SettingsWindow:Window
         var place=Input("Lieu",p.Place);var lat=Input("Latitude (−90 à 90)",p.Latitude);var lon=Input("Longitude (−180 à 180)",p.Longitude); var alt=Input("Altitude (m)",p.Altitude.ToString(CultureInfo.InvariantCulture));
         var title=Check("Afficher le nom du lieu",p.ShowTitle);var details=Check("Afficher pression, humidité et vent",p.ShowDetails);var daylight=Check("Afficher la durée du jour",p.ShowDaylight);var forecast=Check("Afficher les prévisions",p.ShowForecast);var decimals=Check("Afficher une décimale",p.ShowDecimals);
         root.Children.Add(new TextBlock{Text="Fond du widget",Margin=new Thickness(0,7,0,3)});
-        var background=new ComboBox{ItemsSource=new[]{"Standard","Aucun fond","Verre dépoli (acrylique Windows)"},SelectedIndex=p.Background};root.Children.Add(background);
-        root.Children.Add(new TextBlock{Text="Intensité de la teinte du verre (le flou est géré par Windows)",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
+        var background=new ComboBox{ItemsSource=new[]{"Standard","Aucun fond","Verre dépoli"},SelectedIndex=p.Background};root.Children.Add(background);
+        root.Children.Add(new TextBlock{Text="Intensité du flou du fond d’écran",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
         var tint=new Slider{Minimum=0,Maximum=100,Value=p.Intensity,TickFrequency=5,IsSnapToTickEnabled=true};root.Children.Add(tint);
         root.Children.Add(new TextBlock{Text="Largeur du widget",Margin=new Thickness(0,5,0,0)});var width=new Slider{Minimum=400,Maximum=850,Value=p.Width,TickFrequency=10,IsSnapToTickEnabled=true};root.Children.Add(width);
         var top=Check("Toujours au premier plan",p.Topmost);
