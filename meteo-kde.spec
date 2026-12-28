@@ -1,7 +1,7 @@
-%global commit 7b05261d016f9edf7eb14469a2d417951a32f716
+%global commit 051ac45a77c16f96ca5819683d006bd4ef49ae63
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.5.rc5%{?dist}
+Release:        0.6.rc6%{?dist}
 Summary:        Plasmoid météo autonome pour KDE Plasma 6
 License:        MIT
 URL:            https://github.com/denamiel/Meteo-KDE
@@ -47,6 +47,11 @@ for form in planar horizontal; do
     grep -E 'METEO_KDE_SMOKE configuration$' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE cache' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE hourly 6' "widget-$form.log"
+    grep -F 'METEO_KDE_SMOKE decimals' "widget-$form.log"
+    grep -F 'METEO_KDE_SMOKE daylight' "widget-$form.log"
+    for icon in pressure humidity wind daylight; do
+        grep -F "METEO_KDE_SMOKE detail $icon" "widget-$form.log"
+    done
     # Known plasmoidviewer Corona incompatibility in the distribution desktop containment, not in this applet.
     sed '/org\.kde\.desktopcontainment\/contents\/ui\/main\.qml:63: TypeError: Property .isScreenUiReady. of object Plasma::Corona.*is not a function/d' "widget-$form.log" > "widget-$form.checked.log"
     if grep -E 'error when loading applet|Error loading QML file|Invalid property assignment|is not a type|Cannot assign|ReferenceError|TypeError|module .* is not installed|Binding loop|METEO_KDE_SMOKE configuration (impossible|échouée)' "widget-$form.checked.log"; then exit 1; fi
@@ -56,6 +61,8 @@ done
 %doc README.md
 %{_datadir}/plasma/plasmoids/org.denamiel.meteo/
 %changelog
+* Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.6.rc6
+- Jours en français, pictogrammes colorés, décimales configurables et durée du jour.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.5.rc5
 - Corrige la largeur du texte de la page de configuration.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.4.rc4
