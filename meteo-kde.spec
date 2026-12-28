@@ -1,7 +1,7 @@
-%global commit 051ac45a77c16f96ca5819683d006bd4ef49ae63
+%global commit fe5ba1e6090204a562097c8a1e59ac78723099bd
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.6.rc6%{?dist}
+Release:        0.7.rc7%{?dist}
 Summary:        Plasmoid météo autonome pour KDE Plasma 6
 License:        MIT
 URL:            https://github.com/denamiel/Meteo-KDE
@@ -16,6 +16,7 @@ BuildRequires:  xorg-x11-xauth
 Requires:       plasma-workspace >= 6
 Requires:       qt6-qtdeclarative
 Requires:       kf6-kirigami
+Requires:       hicolor-icon-theme
 %description
 Plasmoïde natif Plasma 6 avec prévisions MET Norway et cache local.
 %prep
@@ -25,8 +26,11 @@ cp package/contents/icons/LICENSE LICENSE-MET-Norway
 %install
 install -d %{buildroot}%{_datadir}/plasma/plasmoids/org.denamiel.meteo
 cp -a package/. %{buildroot}%{_datadir}/plasma/plasmoids/org.denamiel.meteo/
+install -Dpm 0644 data/meteo-kde.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/meteo-kde.svg
 %check
 node tests/test_weather.js
+node -e 'if(require("./package/metadata.json").KPlugin.Icon!=="meteo-kde") process.exit(1)'
+test -s %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/meteo-kde.svg
 # Load the true Plasma widget in a disposable session; no live weather requests.
 cp -a package qa-package
 sed -i 's/<entry name="demoMode" type="Bool"><default>false/<entry name="demoMode" type="Bool"><default>true/' qa-package/contents/config/main.xml
@@ -60,7 +64,10 @@ done
 %license LICENSE LICENSE-MET-Norway
 %doc README.md
 %{_datadir}/plasma/plasmoids/org.denamiel.meteo/
+%{_datadir}/icons/hicolor/scalable/apps/meteo-kde.svg
 %changelog
+* Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.7.rc7
+- Verre dépoli réglable, repli sûr, icône du sélecteur et carte épurée.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.6.rc6
 - Jours en français, pictogrammes colorés, décimales configurables et durée du jour.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.5.rc5
