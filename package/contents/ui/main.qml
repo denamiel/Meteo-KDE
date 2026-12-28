@@ -43,13 +43,21 @@ PlasmoidItem {
             if(!qaTimer.running) qaTimer.start()
         }
     }
-    onExpandedChanged: if(expanded && !provider.demo) provider.refresh()
+    onExpandedChanged: if(root.expanded && !provider.demo) provider.refresh()
+    Component { id: settingsPage; ConfigGeneral {} }
     Timer {
         id:qaTimer; interval:500; repeat:true; property int phase:0
         onTriggered: {
             if(phase===0) {
-                var page=Qt.createComponent("ConfigGeneral.qml")
-                if(page.status===Component.Ready) { var object=page.createObject(null); if(object) {console.info("METEO_KDE_SMOKE configuration"); object.destroy()} }
+                var object=settingsPage.createObject(root,{visible:false})
+                if(object) {
+                    object.cfg_place="Essai"; object.cfg_latitude="45.68"; object.cfg_longitude="6.39"; object.cfg_altitude=340
+                    object.cfg_showDetails=true; object.cfg_showTitle=false; object.cfg_showForecast=true
+                    if(object.cfg_place==="Essai" && object.cfg_latitude==="45.68" && object.cfg_longitude==="6.39" && object.cfg_altitude===340 && object.cfg_showDetails && !object.cfg_showTitle && object.cfg_showForecast)
+                        console.info("METEO_KDE_SMOKE configuration")
+                    else console.error("METEO_KDE_SMOKE configuration échouée")
+                    object.destroy()
+                } else console.error("METEO_KDE_SMOKE configuration impossible")
                 provider.put("qa",{body:JSON.stringify(provider.demoPayload),expires:Date.now()+3600000,modified:"",updated:Date.now(),retry:0})
                 if(provider.get("qa").body) console.info("METEO_KDE_SMOKE cache")
                 root.hourly=true;phase=1
