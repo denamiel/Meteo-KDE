@@ -118,7 +118,7 @@ internal sealed class Controller:IDisposable
         png.Frames.Add(BitmapFrame.Create(bitmap));Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);using(var stream=File.Create(path))png.Save(stream);
         hourly=true; card.Render(result,false,hourly);card.UpdateLayout();if(card.ForecastCount!=6)throw new InvalidOperationException("Vue horaire");
         int originalRows=card.LayoutRows; P.ShowDetails=false;P.ShowDaylight=false;P.ShowDecimals=true;card.Render(result,false,false);if(card.LayoutRows>originalRows-4)throw new InvalidOperationException("Configuration non appliquée");
-        var settings=new SettingsWindow(P);settings.Close();
+        var settings=new SettingsWindow(P); if(!settings.BlurLabel.Text.Contains("65 %")) throw new InvalidOperationException("Pourcentage initial absent"); settings.BlurSlider.Value=35; if(!settings.BlurLabel.Text.Contains("35 %")) throw new InvalidOperationException("Pourcentage non actualisé"); settings.BlurSlider.Value=100; if(!settings.BlurLabel.Text.Contains("100 %")) throw new InvalidOperationException("Pourcentage maximum absent"); settings.Close();
         card.ForceFallbackForTest();if(card.GlassReady)throw new InvalidOperationException("Repli fond incorrect");
         P.Background=1;CreateCard();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         if(!card!.AllowsTransparency)throw new InvalidOperationException("Fond transparent");
@@ -279,6 +279,8 @@ internal sealed class Card:Window
 internal sealed class SettingsWindow:Window
 {
     public Preferences? Result{get;private set;}
+    internal TextBlock BlurLabel{get;}
+    internal Slider BlurSlider{get;}
     public SettingsWindow(Preferences p){
         Title="Configurer Météo Windows";Width=495;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
         var root=new StackPanel{Margin=new Thickness(16),Orientation=Orientation.Vertical};Content=root;
@@ -288,8 +290,8 @@ internal sealed class SettingsWindow:Window
         var title=Check("Afficher le nom du lieu",p.ShowTitle);var details=Check("Afficher pression, humidité et vent",p.ShowDetails);var daylight=Check("Afficher la durée du jour",p.ShowDaylight);var forecast=Check("Afficher les prévisions",p.ShowForecast);var decimals=Check("Afficher une décimale",p.ShowDecimals);
         root.Children.Add(new TextBlock{Text="Fond du widget",Margin=new Thickness(0,7,0,3)});
         var background=new ComboBox{ItemsSource=new[]{"Standard","Aucun fond","Verre dépoli"},SelectedIndex=p.Background};root.Children.Add(background);
-        root.Children.Add(new TextBlock{Text="Intensité du flou du fond d’écran",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
-        var tint=new Slider{Minimum=0,Maximum=100,Value=p.Intensity,TickFrequency=5,IsSnapToTickEnabled=true};root.Children.Add(tint);
+        BlurLabel=new TextBlock{Text=$"Intensité du flou du fond d’écran : {p.Intensity} %",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap};root.Children.Add(BlurLabel);
+        var tint=new Slider{Minimum=0,Maximum=100,Value=p.Intensity,TickFrequency=5,IsSnapToTickEnabled=true,AutoToolTipPlacement=AutoToolTipPlacement.TopLeft,AutoToolTipPrecision=0,IsMoveToPointEnabled=true}; BlurSlider=tint; AutomationProperties.SetName(tint,"Intensité du flou en pourcentage"); tint.ValueChanged+=(_,e)=>BlurLabel.Text=$"Intensité du flou du fond d’écran : {(int)e.NewValue} %";root.Children.Add(tint);  
         root.Children.Add(new TextBlock{Text="Largeur du widget",Margin=new Thickness(0,5,0,0)});var width=new Slider{Minimum=400,Maximum=850,Value=p.Width,TickFrequency=10,IsSnapToTickEnabled=true};root.Children.Add(width);
         var top=Check("Toujours au premier plan",p.Topmost);
         var credits=new TextBlock{Text="Données : MET Norway (CC BY 4.0). Prévisions agrégées localement ; durée théorique du jour. Icônes MET Norway (MIT).",TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,8,0,4)};root.Children.Add(credits);
