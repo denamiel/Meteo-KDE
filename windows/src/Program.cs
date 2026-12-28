@@ -178,7 +178,7 @@ internal sealed class Card:Window
     static void Add(Grid g,UIElement item,int col){Grid.SetColumn(item,col);g.Children.Add(item);}
     static readonly GridLength Star=new(1,GridUnitType.Star),Auto=GridLength.Auto;
     static readonly Dictionary<string,BitmapImage> Images=new();
-    static Image Icon(string code,int size){
+    static Image WeatherIcon(string code,int size){
         var img=new Image{Width=size,Height=size,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};
         if(!System.Text.RegularExpressions.Regex.IsMatch(code??"","^[a-z_]{1,48}$"))return img;
         try {
@@ -199,21 +199,21 @@ internal sealed class Card:Window
     }
     void Row(UIElement item,double bottom=4){if(item is FrameworkElement e)e.Margin=new Thickness(0,0,0,bottom);content.Children.Add(item);LayoutRows++;}
     void Detail(string icon,string title,string value) {
-        var g=Grid2(new GridLength(30),Star,Auto);Add(g,Icon(icon,22),0);Add(g,T(title),1);Add(g,T(value),2);Row(g,5);
+        var g=Grid2(new GridLength(30),Star,Auto);Add(g,WeatherIcon(icon,22),0);Add(g,T(title),1);Add(g,T(value),2);Row(g,8);
     }
     public void Render(WeatherResult? result,bool busy,bool hourly){
         content.Children.Clear();LayoutRows=0;ForecastCount=0;int digits=p.ShowDecimals?1:0;var f=result?.Forecast;
         var refreshButton=Button("\uE72C",refresh,false,true);refreshButton.IsEnabled=!busy;refreshButton.ToolTip="Actualiser les prévisions. Le cache du fournisseur reste respecté.";AutomationProperties.SetName(refreshButton,"Actualiser les prévisions");
-        if(p.ShowTitle){var h=Grid2(Star,Auto);Add(h,T(p.Place,18,false,true),0);Add(h,refreshButton,1);Row(h,16);}
-        var main=Grid2(new GridLength(80),Star,Auto,Auto);
-        Add(main,Icon(f?.Symbol??"unknown",66),0);var conditions=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var condition=T(f?.Condition??"Météo",24);condition.TextWrapping=TextWrapping.Wrap;conditions.Children.Add(condition);
+        if(p.ShowTitle){var h=Grid2(Star,Auto);Add(h,T(p.Place,18,false,true),0);Add(h,refreshButton,1);Row(h,18);}
+        var main=Grid2(new GridLength(90),Star,Auto,Auto);
+        Add(main,WeatherIcon(f?.Symbol??"unknown",76),0);var conditions=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var condition=T(f?.Condition??"Météo",24);condition.TextWrapping=TextWrapping.Wrap;conditions.Children.Add(condition);
         string age="Chargement…";if(result!=null&&result.Updated!=DateTimeOffset.MinValue){var n=Math.Max(0,(int)(DateTimeOffset.UtcNow-result.Updated).TotalMinutes);age=n<1?"À l’instant":n<60?$"Il y a {n} min":$"Il y a {n/60} h";}
         if(busy)age="Actualisation…";else if(!string.IsNullOrEmpty(result?.Message))age=result.Message;
         var info=T(age,14,true);info.TextWrapping=TextWrapping.Wrap;conditions.Children.Add(info);Add(main,conditions,1);
         var temp=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};
         temp.Children.Add(T(WeatherData.Temperature(f?.Temperature,digits),26));
         if(f?.Daily.FirstOrDefault() is Day d){var range=T(WeatherData.Degrees(d.High,digits)+" / "+WeatherData.Degrees(d.Low,digits),15,true);range.HorizontalAlignment=HorizontalAlignment.Right;if(d.Partial)range.ToolTip="Minima et maxima disponibles pour le reste de la journée.";temp.Children.Add(range);}
-        Add(main,temp,2);if(!p.ShowTitle)Add(main,refreshButton,3);Row(main,22);
+        Add(main,temp,2);if(!p.ShowTitle)Add(main,refreshButton,3);Row(main,24);
         if(p.ShowDetails){Detail("pressure","Pression atmosphérique",f?.Pressure is double pr?WeatherData.Number(pr,digits)+" hPa":"—");Detail("humidity","Humidité",f?.Humidity is double hum?WeatherData.Number(hum,0)+" %":"—");Detail("wind","Vitesse du vent",f?.Wind is double wind?WeatherData.Number(wind,digits)+" km/h"+(string.IsNullOrEmpty(f.Direction)?"":" ("+f.Direction+")"):"—");}
         if(p.ShowDaylight)Detail("daylight","Durée du jour",WeatherData.DaylightText(DateTime.Now,p.Latitude));
         if(p.ShowForecast){
@@ -224,7 +224,7 @@ internal sealed class Card:Window
                     var c=new StackPanel{HorizontalAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(0,1,0,2)};
                     void Center(TextBlock txt){txt.HorizontalAlignment=HorizontalAlignment.Center;c.Children.Add(txt);}
                     DateTime date=when.ToLocalTime().DateTime;Center(T(hourly?date.ToString("HH:mm"):WeatherData.DayLabel(date),15));
-                    var image=Icon(symbol,36);image.Margin=new Thickness(0,4,0,7);c.Children.Add(image);
+                    var image=WeatherIcon(symbol,40);image.Margin=new Thickness(0,4,0,8);c.Children.Add(image);
                     Center(T(WeatherData.Degrees(t,digits),17));
                     if(!hourly){Center(T(WeatherData.Degrees(low,digits),16,true));if(p.ShowDaylight)Center(T(WeatherData.DaylightText(date,p.Latitude),14,true));}
                     if(partial)c.ToolTip="Minima et maxima des heures restant à venir.";forecasts.Children.Add(c);ForecastCount++;

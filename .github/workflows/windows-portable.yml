@@ -67,6 +67,58 @@ jobs:
           (Get-FileHash dist/MeteoWindows.exe -Algorithm SHA256).Hash.ToLowerInvariant() + "  MeteoWindows.exe" | Set-Content dist/SHA256SUMS.txt -Encoding utf8
           Compress-Archive -Path dist/* -DestinationPath Meteo-Windows-0.1.0-portable-win-x64.zip
           Get-FileHash Meteo-Windows-0.1.0-portable-win-x64.zip -Algorithm SHA256
+      - name: Tester exactement le ZIP autonome
+        shell: pwsh
+        run: |
+          Expand-Archive -Path Meteo-Windows-0.1.0-portable-win-x64.zip -DestinationPath isolated-portable
+          $exe = (Resolve-Path isolated-portable/MeteoWindows.exe).Path
+          $expected = ((Get-Content isolated-portable/SHA256SUMS.txt) -split ' ')[0]
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw "Empreinte invalide" }
+          $png = Join-Path $PWD 'meteo-smoke.png'
+          $log = Join-Path $PWD 'meteo-smoke-error.txt'
+          $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList @('--smoke', ('"' + $png + '"'), ('"' + $log + '"')) -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Délai du ZIP autonome" }
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0) { throw "Échec du ZIP : $($p.ExitCode)" }
+          Write-Host "WINDOWS_PORTABLE_ZIP_SMOKE OK"
+          # Fractionner uniquement pour la livraison privée hors GitHub.
+          $stream = [System.IO.File]::OpenRead((Resolve-Path Meteo-Windows-0.1.0-portable-win-x64.zip))
+          try {
+            $buffer = [byte[]]::new(26MB)
+            for ($i=1; $i -le 3; $i++) {
+              $length = 0
+              while ($length -lt $buffer.Length) {
+                $read = $stream.Read($buffer,$length,$buffer.Length-$length)
+                if ($read -eq 0) { break }; $length += $read
+              }
+              if ($length -le 0) { throw "Partie ZIP inattendue" }
+              $target = [System.IO.File]::OpenWrite((Join-Path $PWD "meteo-part-$i.bin"))
+              try { $target.Write($buffer,0,$length) } finally { $target.Dispose() }
+              Get-FileHash "meteo-part-$i.bin" -Algorithm SHA256
+            }
+            if ($stream.Position -ne $stream.Length) { throw "Archive trop grande pour trois parties" }
+          } finally { $stream.Dispose() }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meteo-part-1
+          path: meteo-part-1.bin
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meteo-part-2
+          path: meteo-part-2.bin
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meteo-part-3
+          path: meteo-part-3.bin
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: Meteo-Windows-0.1.0-portable-win-x64
