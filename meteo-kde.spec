@@ -1,10 +1,11 @@
+%global commit df75aa3328dfa931af58787833b5239eb980b736
 Name:           meteo-kde
 Version:        0.1.0
 Release:        0.1.rc1%{?dist}
 Summary:        Plasmoid météo autonome pour KDE Plasma 6
 License:        MIT
 URL:            https://github.com/denamiel/Meteo-KDE
-Source0:        %{name}-%{version}.tar.gz
+Source0:        %{url}/archive/%{commit}.tar.gz#/Meteo-KDE-%{commit}.tar.gz
 BuildArch:      noarch
 BuildRequires:  nodejs
 BuildRequires:  plasma-sdk
@@ -18,7 +19,7 @@ Requires:       kf6-kirigami
 %description
 Plasmoïde natif Plasma 6 avec prévisions MET Norway et cache local.
 %prep
-%autosetup
+%autosetup -n Meteo-KDE-%{commit}
 %build
 %install
 install -d %{buildroot}%{_datadir}/plasma/plasmoids/org.denamiel.meteo
