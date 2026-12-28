@@ -78,14 +78,14 @@ internal sealed class Controller:IDisposable
         next.Render(result,busy,hourly);
         next.Closing+=(_,e)=>{if(!quitting&&ReferenceEquals(card,next)){e.Cancel=true;RememberLocation();next.Hide();TrySave();}};
         next.LocationChanged+=(_,_)=>{if(ReferenceEquals(card,next)&&next.IsVisible)RememberLocation();};
-        next.Show();next.Place(left,top);
+        next.Show();next.Place(left,top);next.SendToDesktop();
         if(old!=null)old.Close();
     }
     void Show() {if(card==null)return;card.Show();card.WindowState=WindowState.Normal;card.Activate();}
     void TrySave(){if(!demo)try{P.Save(folder);}catch(IOException){}catch(UnauthorizedAccessException){}}
     void Configure() {
         if(card==null||busy)return;
-        RememberLocation();var w=new SettingsWindow(P){Owner=card};if(w.ShowDialog()!=true)return;
+        Show();RememberLocation();var w=new SettingsWindow(P){Owner=card};card.IsSettingsOpen=true;bool? accepted;try{accepted=w.ShowDialog();}finally{card.IsSettingsOpen=false;}if(accepted!=true){card.SendToDesktop();return;}
         bool locationChanged=P.Key!=w.Result!.Key;P=w.Result!;
         if(locationChanged)result=null;TrySave();CreateCard();if(locationChanged)_=Refresh();
     }
@@ -101,7 +101,9 @@ internal sealed class Controller:IDisposable
     public async Task Smoke(string path) {
         await Refresh();if(result?.Forecast?.Daily.Count!=6||result.Forecast.Hourly.Count!=6)throw new InvalidOperationException("Modèle incomplet");
         card!.UpdateLayout();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        string glassReport=FrostedWallpaper.Validate(); File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "meteo-glass-test.txt"), glassReport+" ; API papier peint runner : "+(new WallpaperReader().Read()!=null?"image disponible":"aucune image disponible")); card.RefreshWallpaper();
+        string glassReport=FrostedWallpaper.Validate();
+        DesktopWindowStyle.Validate(card);
+        glassReport += "; outil Alt+Tab et ordre arrière-plan OK"; File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "meteo-glass-test.txt"), glassReport+" ; API papier peint runner : "+(new WallpaperReader().Read()!=null?"image disponible":"aucune image disponible")); card.RefreshWallpaper();
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         await Task.Delay(250);card.UpdateLayout();
         if (!card.GlassReady) throw new InvalidOperationException("Vrai fond flouté non chargé");
@@ -120,9 +122,9 @@ internal sealed class Controller:IDisposable
         int originalRows=card.LayoutRows; P.ShowDetails=false;P.ShowDaylight=false;P.ShowDecimals=true;card.Render(result,false,false);if(card.LayoutRows>originalRows-4)throw new InvalidOperationException("Configuration non appliquée");
         var settings=new SettingsWindow(P); if(!settings.BlurLabel.Text.Contains("65 %")) throw new InvalidOperationException("Pourcentage initial absent"); settings.BlurSlider.Value=35; if(!settings.BlurLabel.Text.Contains("35 %")) throw new InvalidOperationException("Pourcentage non actualisé"); settings.BlurSlider.Value=100; if(!settings.BlurLabel.Text.Contains("100 %")) throw new InvalidOperationException("Pourcentage maximum absent"); settings.Close();
         card.ForceFallbackForTest();if(card.GlassReady)throw new InvalidOperationException("Repli fond incorrect");
-        P.Background=1;CreateCard();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        P.Background=1;CreateCard();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle); DesktopWindowStyle.AssertToolWindow(card!);
         if(!card!.AllowsTransparency)throw new InvalidOperationException("Fond transparent");
-        P.Background=0;CreateCard();if(card!.AllowsTransparency)throw new InvalidOperationException("Fond standard");
+        P.Background=0;CreateCard();DesktopWindowStyle.AssertToolWindow(card!);if(card!.AllowsTransparency)throw new InvalidOperationException("Fond standard");
         quitting=true;card.Close();
     }
     void Quit(){quitting=true;RememberLocation();TrySave();app.Shutdown();}
@@ -137,6 +139,7 @@ internal sealed class Card:Window
     readonly DispatcherTimer wallpaperPoll=new(){Interval=TimeSpan.FromSeconds(15)};
     WallScene? wallpaper;DateTime lastRead=DateTime.MinValue;
     public bool GlassReady {get;private set;}
+    public bool IsSettingsOpen {get;set;}
     bool highContrast=>SystemParameters.HighContrast;
     public int LayoutRows {get;private set;} public int ForecastCount {get;private set;}
     static SolidColorBrush Brush(string color)=>(SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
@@ -145,7 +148,7 @@ internal sealed class Card:Window
     Brush Accent=>highContrast?SystemColors.HighlightBrush:Brush("#FF35A4D3");
     public Card(Preferences prefs,Action show,Action configure,Action quit,Action refresh,Action<bool> toggle,bool demo=false) {
         this.demo=demo;p=prefs;this.configure=configure;this.refresh=refresh;this.toggle=toggle;requestedGlass=p.Background==2;
-        Title="Météo Windows";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;
+        Title="Météo Windows";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;ShowActivated=false;
         AllowsTransparency=p.Background!=0 && !highContrast;
         Background=Brushes.Transparent;SizeToContent=SizeToContent.Height;Width=p.Width;MinWidth=400;MaxWidth=850;Topmost=p.Topmost;
         FontFamily=new FontFamily("Segoe UI");FontSize=17;
@@ -160,7 +163,10 @@ internal sealed class Card:Window
             ContextMenu.Items.Add(glassStatus);
             ContextMenu.Opened+=(_,_)=>glassStatus.Header=GlassReady?"Verre dépoli : papier peint chargé":"Verre dépoli : fond standard de secours";
         }
-        SourceInitialized+=(_,_)=>ApplyCorner();
+        SourceInitialized+=(_,_)=>{ApplyCorner(); DesktopWindowStyle.Apply(new WindowInteropHelper(this).Handle);};
+        Loaded+=(_,_)=>DesktopWindowStyle.Apply(new WindowInteropHelper(this).Handle);
+        Deactivated+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!IsActive&&!IsSettingsOpen&&ContextMenu?.IsOpen!=true)SendToDesktop();}), DispatcherPriority.Background);
+        ContextMenu.Closed+=(_,_)=>{if(!IsActive&&!IsSettingsOpen)SendToDesktop();};
         if(requestedGlass){
             relocation.Tick+=(_,_)=>{relocation.Stop();RefreshWallpaper();};
             wallpaperPoll.Tick+=(_,_)=>{lastRead=DateTime.MinValue;ScheduleWallpaper();};
@@ -180,6 +186,7 @@ internal sealed class Card:Window
             var b=s.WorkingArea;return left.Value*dpi.DpiScaleX>=b.Left-20&&left.Value*dpi.DpiScaleX+Math.Min(120,Width*dpi.DpiScaleX)<b.Right&&top.Value*dpi.DpiScaleY>=b.Top-20&&top.Value*dpi.DpiScaleY+50<b.Bottom;});
         if(inArea){Left=left!.Value;Top=top!.Value;}else{var area=SystemParameters.WorkArea;Left=Math.Max(area.Left+12,area.Right-Width-18);Top=area.Top+18;}
     }
+    public void SendToDesktop(){if(!p.Topmost&&IsVisible&&!IsSettingsOpen&&ContextMenu?.IsOpen!=true)DesktopWindowStyle.SendToBack(new WindowInteropHelper(this).Handle);}
     void ApplyCorner(){
         if(AllowsTransparency)return;
         if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000)){
