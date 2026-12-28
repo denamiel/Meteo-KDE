@@ -1,7 +1,7 @@
-%global commit df75aa3328dfa931af58787833b5239eb980b736
+%global commit c3eb9bbc77a4c3c5f44d112de6e2b0f041a489f4
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.1.rc1%{?dist}
+Release:        0.2.rc2%{?dist}
 Summary:        Plasmoid météo autonome pour KDE Plasma 6
 License:        MIT
 URL:            https://github.com/denamiel/Meteo-KDE
@@ -20,6 +20,7 @@ Requires:       kf6-kirigami
 Plasmoïde natif Plasma 6 avec prévisions MET Norway et cache local.
 %prep
 %autosetup -n Meteo-KDE-%{commit}
+cp package/contents/icons/LICENSE LICENSE-MET-Norway
 %build
 %install
 install -d %{buildroot}%{_datadir}/plasma/plasmoids/org.denamiel.meteo
@@ -46,12 +47,16 @@ for form in planar horizontal; do
     grep -F 'METEO_KDE_SMOKE configuration' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE cache' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE hourly 6' "widget-$form.log"
-    ! grep -E 'Error loading QML file|is not a type|Cannot assign|ReferenceError|TypeError|module .* is not installed|Binding loop' "widget-$form.log"
+    # Known plasmoidviewer Corona incompatibility in the distribution desktop containment, not in this applet.
+    sed '/org\.kde\.desktopcontainment\/contents\/ui\/main\.qml:63: TypeError: Property .isScreenUiReady. of object Plasma::Corona.*is not a function/d' "widget-$form.log" > "widget-$form.checked.log"
+    ! grep -E 'error when loading applet|Error loading QML file|Invalid property assignment|is not a type|Cannot assign|ReferenceError|TypeError|module .* is not installed|Binding loop' "widget-$form.checked.log"
 done
 %files
-%license LICENSE package/contents/icons/LICENSE
+%license LICENSE LICENSE-MET-Norway
 %doc README.md
 %{_datadir}/plasma/plasmoids/org.denamiel.meteo/
 %changelog
+* Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.2.rc2
+- Corrige le conflit de propriété QML et distingue les licences.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.1.rc1
 - Préversion initiale du plasmoïde météo autonome.
