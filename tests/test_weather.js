@@ -5,8 +5,16 @@ assert.equal(ctx.coordinates('45,68','6.39',340),'lat=45.6800&lon=6.3900&altitud
 for(const x of ['', 'NaN','45&lon=1','999','1.12345','1e2']) assert.equal(ctx.coordinates(x,'6.39',340),null);
 assert.equal(ctx.coordinates('45.68','-181',0),null);assert.equal(ctx.coordinates('45.68','6.39',9001),null);
 const now=Date.parse('2026-12-28T10:05:00Z'); const fixture=ctx.fixture(now);const model=ctx.model(fixture,now);
-assert.equal(model.daily.length,6);assert.equal(model.hourly.length,6);assert.equal(model.condition,'Nuageux');assert.equal(model.humidity,80);assert.equal(model.pressure,1025.8);assert.ok(Math.abs(model.wind-3.24)<.001);assert.equal(model.direction,'O-SO');
-assert.ok(model.daily.every(d=>d.high>=d.low));assert.equal(ctx.condition('rainshowersandthunder_night'),'Orages');assert.equal(ctx.symbol({next_1_hours:{summary:{symbol_code:'../../bad'}}},['next_1_hours']),'unknown');
+assert.equal(model.daily.length,6);assert.equal(ctx.dayLabel(Date.parse('2026-12-28T12:00:00Z')),'lun.');assert.equal(model.daily[0].partial,true);assert.equal(model.daily[1].partial,false);assert.equal(model.hourly.length,6);assert.equal(model.condition,'Nuageux');assert.equal(model.humidity,80);assert.equal(model.pressure,1025.8);assert.ok(Math.abs(model.wind-3.24)<.001);assert.equal(model.direction,'O-SO');
+assert.ok(model.daily.every(d=>d.high>=d.low));
+const winter=ctx.daylightMinutes(new Date(2026,11,28,12).getTime(),'45,68');
+const summer=ctx.daylightMinutes(new Date(2026,5,21,12).getTime(),'45.68');
+assert.ok(winter>500 && winter<560);assert.ok(summer>900 && summer<945);
+assert.equal(ctx.daylightMinutes(new Date(2026,5,21,12).getTime(),'90'),1440);
+assert.equal(ctx.daylightMinutes(new Date(2026,11,21,12).getTime(),'90'),0);
+assert.equal(ctx.daylightMinutes(now,'x'),null);assert.equal(ctx.daylightMinutes(now,''),null);
+assert.match(ctx.daylightLabel(now,'45.68'),/^\d+ h \d{2}$/);
+console.log('Durée du jour : Albertville hiver',winter,'min ; été',summer,'min');assert.equal(ctx.condition('rainshowersandthunder_night'),'Orages');assert.equal(ctx.symbol({next_1_hours:{summary:{symbol_code:'../../bad'}}},['next_1_hours']),'unknown');
 assert.equal(ctx.expiry(new Date(now+7200000).toUTCString(),now),now+7200000);assert.equal(ctx.expiry('',now),now+3600000);assert.equal(ctx.retryTime('7200',429,now),now+7200000);assert.ok(ctx.retryTime('',403,now)>=now+21600000);
 assert.throws(()=>ctx.model({properties:{timeseries:[]}},now));assert.throws(()=>ctx.model(fixture,now+200*3600000));
 if(process.argv[2]) { const payload=JSON.parse(fs.readFileSync(process.argv[2]));const time=Date.parse(payload.properties.timeseries[0].time);const real=ctx.model(payload,time);assert.ok(real.daily.length>=5);assert.ok(real.hourly.length>=5);console.log('MET Norway : réponse réelle analysée',real.daily.length,'jours'); }

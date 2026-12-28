@@ -15,10 +15,12 @@ PlasmoidItem {
     toolTipMainText: Plasmoid.configuration.place || "Météo"
     toolTipSubText: provider.weather ? provider.weather.condition + " · " + root.temp(provider.weather.temperature) : provider.message
     property bool hourly: false
+    property double dayClock: Date.now()
+    readonly property int digits: Plasmoid.configuration.showDecimals ? 1 : 0
     readonly property var forecast: provider.weather
     function number(value,digits) { return value===null || value===undefined ? "—" : Number(value).toLocaleString(Qt.locale("fr_FR"),"f",digits) }
-    function temp(value) { return value===null || value===undefined ? "—" : number(value,1)+" °C" }
-    function degree(value) { return value===null || value===undefined ? "—" : number(value,1)+"°" }
+    function temp(value) { return value===null || value===undefined ? "—" : number(value,digits)+" °C" }
+    function degree(value) { return value===null || value===undefined ? "—" : number(value,digits)+"°" }
     function iconUrl(code) { return /^[a-z_]{1,48}$/.test(code || "") && code!=="unknown" ? Qt.resolvedUrl("../icons/"+code+".svg") : "" }
     function age() {
         if(!provider.updated) return ""
@@ -29,7 +31,7 @@ PlasmoidItem {
     }
     property string ageText: age()
     Connections { target:provider; function onUpdatedChanged() { root.ageText=root.age() } }
-    Timer { interval:60000; repeat:true; running:true; onTriggered:root.ageText=root.age() }
+    Timer { interval:60000; repeat:true; running:true; onTriggered: { root.ageText=root.age(); root.dayClock=Date.now() } }
     WeatherModel {
         id:provider
         latitude:Plasmoid.configuration.latitude
@@ -52,10 +54,18 @@ PlasmoidItem {
                 var object=settingsPage.createObject(root,{visible:false})
                 if(object) {
                     object.cfg_place="Essai"; object.cfg_latitude="45.68"; object.cfg_longitude="6.39"; object.cfg_altitude=340
-                    object.cfg_showDetails=true; object.cfg_showTitle=false; object.cfg_showForecast=true
-                    if(object.cfg_place==="Essai" && object.cfg_latitude==="45.68" && object.cfg_longitude==="6.39" && object.cfg_altitude===340 && object.cfg_showDetails && !object.cfg_showTitle && object.cfg_showForecast)
+                    object.cfg_showDetails=true; object.cfg_showTitle=false; object.cfg_showForecast=true; object.cfg_showDecimals=false; object.cfg_showDaylight=true
+                    if(object.cfg_place==="Essai" && object.cfg_latitude==="45.68" && object.cfg_longitude==="6.39" && object.cfg_altitude===340 && object.cfg_showDetails && !object.cfg_showTitle && object.cfg_showForecast && !object.cfg_showDecimals && object.cfg_showDaylight)
                         console.info("METEO_KDE_SMOKE configuration")
                     else console.error("METEO_KDE_SMOKE configuration échouée")
+                    if(Data.daylightMinutes(new Date(2026,11,28).getTime(),"45.68") > 500 && Data.daylightMinutes(new Date(2026,11,28).getTime(),"45.68") < 560) console.info("METEO_KDE_SMOKE daylight")
+                    object.cfg_showDecimals=true
+                    if(object.cfg_showDecimals) {
+                        Plasmoid.configuration.showDecimals=false
+                        var rounded=root.degree(8.7)
+                        Plasmoid.configuration.showDecimals=true
+                        if(rounded==="9°" && root.degree(8.7)==="8,7°") console.info("METEO_KDE_SMOKE decimals")
+                    }
                     object.destroy()
                 } else console.error("METEO_KDE_SMOKE configuration impossible")
                 provider.put("qa",{body:JSON.stringify(provider.demoPayload),expires:Date.now()+3600000,modified:"",updated:Date.now(),retry:0})
@@ -85,12 +95,20 @@ PlasmoidItem {
         }
     }
     component DetailRow: RowLayout {
+        id: detailRow
         property string iconName
         property string title
         property string value
         Layout.fillWidth:true
         spacing:Kirigami.Units.largeSpacing
-        Kirigami.Icon { source:iconName;Layout.preferredWidth:Kirigami.Units.iconSizes.smallMedium;Layout.preferredHeight:Kirigami.Units.iconSizes.smallMedium; opacity:.8 }
+        Image {
+            source: Qt.resolvedUrl("../icons/details/"+detailRow.iconName+".svg")
+            fillMode: Image.PreserveAspectFit
+            Layout.preferredWidth:Kirigami.Units.iconSizes.smallMedium
+            Layout.preferredHeight:Kirigami.Units.iconSizes.smallMedium
+            onStatusChanged: if(provider.demo && status===Image.Ready) console.info("METEO_KDE_SMOKE detail",detailRow.iconName)
+            Component.onCompleted: if(provider.demo && status===Image.Ready) console.info("METEO_KDE_SMOKE detail",detailRow.iconName)
+        }
         PC.Label { text:title; Layout.fillWidth:true;elide:Text.ElideRight }
         PC.Label { text:value;horizontalAlignment:Text.AlignRight }
     }
@@ -124,10 +142,11 @@ PlasmoidItem {
         }
         ColumnLayout {
             visible:Plasmoid.configuration.showDetails; Layout.fillWidth:true;spacing:Kirigami.Units.smallSpacing
-            DetailRow { iconName:"measure"; title:"Pression atmosphérique"; value:root.forecast && root.forecast.pressure!==null?root.number(root.forecast.pressure,1)+" hPa":"—" }
-            DetailRow { iconName:"weather-showers"; title:"Humidité"; value:root.forecast && root.forecast.humidity!==null?root.number(root.forecast.humidity,0)+" %":"—" }
-            DetailRow { iconName:"weather-windy"; title:"Vitesse du vent"; value:root.forecast && root.forecast.wind!==null?root.number(root.forecast.wind,1)+" km/h"+(root.forecast.direction?" ("+root.forecast.direction+")":""):"—" }
+            DetailRow { iconName:"pressure"; title:"Pression atmosphérique"; value:root.forecast && root.forecast.pressure!==null?root.number(root.forecast.pressure,root.digits)+" hPa":"—" }
+            DetailRow { iconName:"humidity"; title:"Humidité"; value:root.forecast && root.forecast.humidity!==null?root.number(root.forecast.humidity,0)+" %":"—" }
+            DetailRow { iconName:"wind"; title:"Vitesse du vent"; value:root.forecast && root.forecast.wind!==null?root.number(root.forecast.wind,root.digits)+" km/h"+(root.forecast.direction?" ("+root.forecast.direction+")":""):"—" }
         }
+        DetailRow { visible:Plasmoid.configuration.showDaylight; iconName:"daylight"; title:"Durée du jour"; value:Data.daylightLabel(root.dayClock,Plasmoid.configuration.latitude) }
         ColumnLayout {
             visible:Plasmoid.configuration.showForecast
             Layout.fillWidth:true;spacing:Kirigami.Units.smallSpacing
@@ -149,13 +168,15 @@ PlasmoidItem {
                         required property var modelData
                         Layout.fillWidth:true;Layout.minimumWidth:0
                         spacing:0
-                        PC.Label { text:Qt.formatDateTime(new Date(modelData.time),root.hourly?"hh:mm":"ddd");Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;font.pointSize:Kirigami.Theme.smallFont.pointSize }
+                        PC.Label { text:(root.hourly?Qt.formatDateTime(new Date(modelData.time),"hh:mm"):Data.dayLabel(modelData.time)+(modelData.partial?"*":""));Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;font.pointSize:Kirigami.Theme.smallFont.pointSize }
                         WeatherIcon { extent:Kirigami.Units.iconSizes.medium;symbol:modelData.symbol;Layout.alignment:Qt.AlignHCenter }
                         PC.Label { text:root.degree(root.hourly?modelData.temperature:modelData.high);Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter }
                         PC.Label { visible:!root.hourly;text:root.degree(modelData.low);opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter }
+                        PC.Label { visible:!root.hourly && Plasmoid.configuration.showDaylight; text:Data.daylightLabel(modelData.time,Plasmoid.configuration.latitude); font.pointSize:Kirigami.Theme.smallFont.pointSize; opacity:.8; Layout.fillWidth:true; horizontalAlignment:Text.AlignHCenter }
                     }
                 }
             }
+            PC.Label { visible:!root.hourly && !!root.forecast && root.forecast.daily.length>0 && root.forecast.daily[0].partial; text:"* Aujourd’hui : période restante"; opacity:.65; font.pointSize:Kirigami.Theme.smallFont.pointSize; Layout.fillWidth:true; wrapMode:Text.WordWrap }
             PC.Label { visible:!root.forecast; text:provider.message;wrapMode:Text.WordWrap;Layout.fillWidth:true;opacity:.7 }
         }
         PC.Label { text:"Prévisions : MET Norway (met.no)";opacity:.6;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap }

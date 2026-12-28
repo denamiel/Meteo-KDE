@@ -15,6 +15,29 @@ function coordinates(lat, lon, alt) {
     return "lat=" + a + "&lon=" + b + "&altitude=" + Math.round(h)
 }
 function number(n) { return typeof n === "number" && isFinite(n) ? n : null }
+// Approximation de la déclinaison solaire et angle horaire à 90,833° (NOAA GML).
+// Durée théorique entre lever et coucher, horizon dégagé ; aucun modèle de relief.
+function daylightMinutes(time, latitude) {
+    var str=String(latitude).trim().replace(",",".")
+    if(!/^[+-]?\d+(?:\.\d{1,4})?$/.test(str)) return null
+    var lat=Number(str), d=new Date(time)
+    if(!isFinite(lat) || Math.abs(lat)>90 || !isFinite(d.getTime())) return null
+    var start=Date.UTC(d.getFullYear(),0,1), next=Date.UTC(d.getFullYear()+1,0,1)
+    var day=(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-start)/86400000
+    var gamma=2*Math.PI*day/((next-start)/86400000)
+    var dec=0.006918-0.399912*Math.cos(gamma)+0.070257*Math.sin(gamma)-0.006758*Math.cos(2*gamma)+0.000907*Math.sin(2*gamma)-0.002697*Math.cos(3*gamma)+0.001480*Math.sin(3*gamma)
+    var phi=lat*Math.PI/180
+    var x=(Math.cos(90.833*Math.PI/180)-Math.sin(phi)*Math.sin(dec))/(Math.cos(phi)*Math.cos(dec))
+    if(x>=1) return 0
+    if(x<=-1) return 1440
+    return Math.max(0,Math.min(1440,Math.round(1440*Math.acos(x)/Math.PI)))
+}
+function daylightLabel(time, latitude) {
+    var m=daylightMinutes(time,latitude)
+    if(m===null) return "—"
+    return Math.floor(m/60)+" h "+("0"+m%60).slice(-2)
+}
+function dayLabel(time) { return ["dim.","lun.","mar.","mer.","jeu.","ven.","sam."][new Date(time).getDay()] }
 function dayKey(date) { return date.getFullYear() + "/" + (date.getMonth() + 1) + "/" + date.getDate() }
 function symbol(data, periods) {
     for (var i = 0; i < periods.length; i++) {
@@ -67,7 +90,7 @@ function model(payload, now) {
     for (i=0; i<rows.length; i++) {
         var r=rows[i], date=new Date(r.time), key=dayKey(date)
         if (r.time < new Date(firstDay.getFullYear(),firstDay.getMonth(),firstDay.getDate()).getTime()) continue
-        if (!groups[key]) { groups[key]={time:r.time, high:r.temperature, low:r.temperature, symbol:"unknown", score:1e9}; order.push(key) }
+        if (!groups[key]) { groups[key]={time:r.time, high:r.temperature, low:r.temperature, symbol:"unknown", score:1e9, partial:false}; order.push(key) }
         var g=groups[key]
         g.high=Math.max(g.high,r.temperature);g.low=Math.min(g.low,r.temperature)
         var period=r.data.next_6_hours, end=new Date(r.time+6*3600000-1)
@@ -82,7 +105,10 @@ function model(payload, now) {
     }
     for(i=0;i<Math.min(order.length,6);i++) {
         var day=groups[order[i]]
-        if (order[i]===dayKey(firstDay)) day.symbol=code
+        if (order[i]===dayKey(firstDay)) {
+            day.partial=day.time>new Date(firstDay.getFullYear(),firstDay.getMonth(),firstDay.getDate()).getTime()
+            if(day.symbol==="unknown") day.symbol=code
+        }
         result.daily.push(day)
     }
     for(i=k;i<rows.length && result.hourly.length<6;i++) {
