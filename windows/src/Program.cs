@@ -101,10 +101,21 @@ internal sealed class Controller:IDisposable
     public async Task Smoke(string path) {
         await Refresh();if(result?.Forecast?.Daily.Count!=6||result.Forecast.Hourly.Count!=6)throw new InvalidOperationException("Modèle incomplet");
         card!.UpdateLayout();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        string glassReport=FrostedWallpaper.Validate(); File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "meteo-glass-test.txt"), glassReport+" ; API papier peint runner : "+(new WallpaperReader().Read()!=null?"image disponible":"aucune image disponible")); card.RefreshWallpaper(); if (!card.GlassReady) throw new InvalidOperationException("Vrai fond flouté non chargé");
+        string glassReport=FrostedWallpaper.Validate(); File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "meteo-glass-test.txt"), glassReport+" ; API papier peint runner : "+(new WallpaperReader().Read()!=null?"image disponible":"aucune image disponible")); card.RefreshWallpaper();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await Task.Delay(250);card.UpdateLayout();
+        if (!card.GlassReady) throw new InvalidOperationException("Vrai fond flouté non chargé");
         if(card.LayoutRows<10||card.ActualWidth<400||card.ActualHeight<300)throw new InvalidOperationException("Taille du panneau incorrecte");
         var png=new PngBitmapEncoder();var bitmap=new RenderTargetBitmap((int)Math.Ceiling(card.ActualWidth),(int)Math.Ceiling(card.ActualHeight),96,96,PixelFormats.Pbgra32);
-        bitmap.Render(card);png.Frames.Add(BitmapFrame.Create(bitmap));Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);using(var stream=File.Create(path))png.Save(stream);
+        bitmap.Render(card);
+        // Verify the visible card, not only the standalone sampler. In the
+        // synthetic blue wallpaper the bottom margin must be blue-tinted, not
+        // the gray fallback. Measure several empty border-adjacent points.
+        var pixels=new byte[bitmap.PixelWidth*bitmap.PixelHeight*4];bitmap.CopyPixels(pixels,bitmap.PixelWidth*4,0);
+        int blue=0;for(int y=bitmap.PixelHeight-12;y<bitmap.PixelHeight-5;y++)for(int x=20;x<bitmap.PixelWidth-20;x++){int i=(y*bitmap.PixelWidth+x)*4;if(pixels[i]>pixels[i+2]+15)blue++;}
+        if(blue<100)throw new InvalidOperationException("Le fond flouté n’apparaît pas dans la fenêtre WPF : "+blue);
+        File.AppendAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "meteo-glass-test.txt"),"; fenêtre visible, pixels bleus="+blue);
+        png.Frames.Add(BitmapFrame.Create(bitmap));Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);using(var stream=File.Create(path))png.Save(stream);
         hourly=true; card.Render(result,false,hourly);card.UpdateLayout();if(card.ForecastCount!=6)throw new InvalidOperationException("Vue horaire");
         int originalRows=card.LayoutRows; P.ShowDetails=false;P.ShowDaylight=false;P.ShowDecimals=true;card.Render(result,false,false);if(card.LayoutRows>originalRows-4)throw new InvalidOperationException("Configuration non appliquée");
         var settings=new SettingsWindow(P);settings.Close();
