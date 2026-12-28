@@ -15,7 +15,7 @@ PlasmoidItem {
     toolTipMainText: Plasmoid.configuration.place || "Météo"
     toolTipSubText: provider.weather ? provider.weather.condition + " · " + root.temp(provider.weather.temperature) : provider.message
     property bool hourly: false
-    readonly property var data: provider.weather
+    readonly property var forecast: provider.weather
     function number(value,digits) { return value===null || value===undefined ? "—" : Number(value).toLocaleString(Qt.locale("fr_FR"),"f",digits) }
     function temp(value) { return value===null || value===undefined ? "—" : number(value,1)+" °C" }
     function degree(value) { return value===null || value===undefined ? "—" : number(value,1)+"°" }
@@ -53,7 +53,7 @@ PlasmoidItem {
                 provider.put("qa",{body:JSON.stringify(provider.demoPayload),expires:Date.now()+3600000,modified:"",updated:Date.now(),retry:0})
                 if(provider.get("qa").body) console.info("METEO_KDE_SMOKE cache")
                 root.hourly=true;phase=1
-            } else { console.info("METEO_KDE_SMOKE hourly",root.data.hourly.length);stop() }
+            } else { console.info("METEO_KDE_SMOKE hourly",root.forecast.hourly.length);stop() }
         }
     }
     component WeatherIcon: Item {
@@ -72,8 +72,8 @@ PlasmoidItem {
         Accessible.role:Accessible.Button
         RowLayout {
             anchors.fill:parent;spacing:Kirigami.Units.smallSpacing
-            WeatherIcon { extent:Math.max(Kirigami.Units.iconSizes.small,Math.min(parent.height,Kirigami.Units.iconSizes.medium));symbol:root.data?root.data.symbol:"unknown";Layout.alignment:Qt.AlignVCenter }
-            PC.Label { visible:parent.width>Kirigami.Units.gridUnit*2; text:root.data?root.degree(root.data.temperature):"—";Layout.fillWidth:true;elide:Text.ElideRight }
+            WeatherIcon { extent:Math.max(Kirigami.Units.iconSizes.small,Math.min(parent.height,Kirigami.Units.iconSizes.medium));symbol:root.forecast?root.forecast.symbol:"unknown";Layout.alignment:Qt.AlignVCenter }
+            PC.Label { visible:parent.width>Kirigami.Units.gridUnit*2; text:root.forecast?root.degree(root.forecast.temperature):"—";Layout.fillWidth:true;elide:Text.ElideRight }
         }
     }
     component DetailRow: RowLayout {
@@ -102,23 +102,23 @@ PlasmoidItem {
         }
         RowLayout {
             Layout.fillWidth:true;spacing:Kirigami.Units.largeSpacing
-            WeatherIcon { extent:Kirigami.Units.iconSizes.huge; symbol:root.data?root.data.symbol:"unknown";Layout.alignment:Qt.AlignVCenter }
+            WeatherIcon { extent:Kirigami.Units.iconSizes.huge; symbol:root.forecast?root.forecast.symbol:"unknown";Layout.alignment:Qt.AlignVCenter }
             ColumnLayout {
                 Layout.fillWidth:true;spacing:0
-                PC.Label { text:root.data?root.data.condition:"Météo";font.pointSize:Kirigami.Theme.defaultFont.pointSize*1.35;Layout.fillWidth:true;wrapMode:Text.WordWrap }
+                PC.Label { text:root.forecast?root.forecast.condition:"Météo";font.pointSize:Kirigami.Theme.defaultFont.pointSize*1.35;Layout.fillWidth:true;wrapMode:Text.WordWrap }
                 PC.Label { text:provider.message||root.ageText;opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.fillWidth:true;wrapMode:Text.WordWrap }
             }
             ColumnLayout {
                 spacing:0;Layout.alignment:Qt.AlignVCenter
-                PC.Label { text:root.data?root.temp(root.data.temperature):"—";font.pointSize:Kirigami.Theme.defaultFont.pointSize*1.5;Layout.alignment:Qt.AlignRight }
-                PC.Label { text:root.data && root.data.daily.length?root.degree(root.data.daily[0].high)+" / "+root.degree(root.data.daily[0].low):"";opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.alignment:Qt.AlignRight }
+                PC.Label { text:root.forecast?root.temp(root.forecast.temperature):"—";font.pointSize:Kirigami.Theme.defaultFont.pointSize*1.5;Layout.alignment:Qt.AlignRight }
+                PC.Label { text:root.forecast && root.forecast.daily.length?root.degree(root.forecast.daily[0].high)+" / "+root.degree(root.forecast.daily[0].low):"";opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.alignment:Qt.AlignRight }
             }
         }
         ColumnLayout {
             visible:Plasmoid.configuration.showDetails; Layout.fillWidth:true;spacing:Kirigami.Units.smallSpacing
-            DetailRow { iconName:"measure"; title:"Pression atmosphérique"; value:root.data && root.data.pressure!==null?root.number(root.data.pressure,1)+" hPa":"—" }
-            DetailRow { iconName:"weather-showers"; title:"Humidité"; value:root.data && root.data.humidity!==null?root.number(root.data.humidity,0)+" %":"—" }
-            DetailRow { iconName:"weather-windy"; title:"Vitesse du vent"; value:root.data && root.data.wind!==null?root.number(root.data.wind,1)+" km/h"+(root.data.direction?" ("+root.data.direction+")":""):"—" }
+            DetailRow { iconName:"measure"; title:"Pression atmosphérique"; value:root.forecast && root.forecast.pressure!==null?root.number(root.forecast.pressure,1)+" hPa":"—" }
+            DetailRow { iconName:"weather-showers"; title:"Humidité"; value:root.forecast && root.forecast.humidity!==null?root.number(root.forecast.humidity,0)+" %":"—" }
+            DetailRow { iconName:"weather-windy"; title:"Vitesse du vent"; value:root.forecast && root.forecast.wind!==null?root.number(root.forecast.wind,1)+" km/h"+(root.forecast.direction?" ("+root.forecast.direction+")":""):"—" }
         }
         ColumnLayout {
             visible:Plasmoid.configuration.showForecast
@@ -136,7 +136,7 @@ PlasmoidItem {
             RowLayout {
                 Layout.fillWidth:true;spacing:Kirigami.Units.smallSpacing
                 Repeater {
-                    model:root.data?(root.hourly?root.data.hourly:root.data.daily):[]
+                    model:root.forecast?(root.hourly?root.forecast.hourly:root.forecast.daily):[]
                     delegate:ColumnLayout {
                         required property var modelData
                         Layout.fillWidth:true;Layout.minimumWidth:0
@@ -148,7 +148,7 @@ PlasmoidItem {
                     }
                 }
             }
-            PC.Label { visible:!root.data; text:provider.message;wrapMode:Text.WordWrap;Layout.fillWidth:true;opacity:.7 }
+            PC.Label { visible:!root.forecast; text:provider.message;wrapMode:Text.WordWrap;Layout.fillWidth:true;opacity:.7 }
         }
         PC.Label { text:"Prévisions : MET Norway (met.no)";opacity:.6;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap }
     }
