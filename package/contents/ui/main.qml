@@ -10,7 +10,18 @@ import "WeatherData.js" as Data
 PlasmoidItem {
     id: root
     Plasmoid.icon: "weather-partly-cloudy"
-    Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
+    readonly property int backgroundMode: Plasmoid.configuration.backgroundMode
+    readonly property Item wallpaperItem: {
+        if (Plasmoid.formFactor !== PlasmaCore.Types.Planar || !Plasmoid.containment)
+            return null
+        var item=Plasmoid.containment.wallpaperGraphicsObject
+        return item && typeof item.mapToItem==="function" ? item : null
+    }
+    readonly property bool glassReady: !!fullRepresentationItem && !!fullRepresentationItem.glassReady
+    Plasmoid.backgroundHints: backgroundMode===1 || glassReady
+        ? PlasmaCore.Types.NoBackground
+        : backgroundMode===2 ? PlasmaCore.Types.DefaultBackground
+        : PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
     preferredRepresentation: Plasmoid.formFactor === PlasmaCore.Types.Planar ? fullRepresentation : compactRepresentation
     toolTipMainText: Plasmoid.configuration.place || "Météo"
     toolTipSubText: provider.weather ? provider.weather.condition + " · " + root.temp(provider.weather.temperature) : provider.message
@@ -54,8 +65,8 @@ PlasmoidItem {
                 var object=settingsPage.createObject(root,{visible:false})
                 if(object) {
                     object.cfg_place="Essai"; object.cfg_latitude="45.68"; object.cfg_longitude="6.39"; object.cfg_altitude=340
-                    object.cfg_showDetails=true; object.cfg_showTitle=false; object.cfg_showForecast=true; object.cfg_showDecimals=false; object.cfg_showDaylight=true
-                    if(object.cfg_place==="Essai" && object.cfg_latitude==="45.68" && object.cfg_longitude==="6.39" && object.cfg_altitude===340 && object.cfg_showDetails && !object.cfg_showTitle && object.cfg_showForecast && !object.cfg_showDecimals && object.cfg_showDaylight)
+                    object.cfg_showDetails=true; object.cfg_showTitle=false; object.cfg_showForecast=true; object.cfg_showDecimals=false; object.cfg_showDaylight=true; object.cfg_backgroundMode=2; object.cfg_blurStrength=55
+                    if(object.cfg_place==="Essai" && object.cfg_latitude==="45.68" && object.cfg_longitude==="6.39" && object.cfg_altitude===340 && object.cfg_showDetails && !object.cfg_showTitle && object.cfg_showForecast && !object.cfg_showDecimals && object.cfg_showDaylight && object.cfg_backgroundMode===2 && object.cfg_blurStrength===55)
                         console.info("METEO_KDE_SMOKE configuration")
                     else console.error("METEO_KDE_SMOKE configuration échouée")
                     if(Data.daylightMinutes(new Date(2026,11,28).getTime(),"45.68") > 500 && Data.daylightMinutes(new Date(2026,11,28).getTime(),"45.68") < 560) console.info("METEO_KDE_SMOKE daylight")
@@ -112,14 +123,31 @@ PlasmoidItem {
         PC.Label { text:title; Layout.fillWidth:true;elide:Text.ElideRight }
         PC.Label { text:value;horizontalAlignment:Text.AlignRight }
     }
-    fullRepresentation: ColumnLayout {
+    fullRepresentation: Item {
+        id: cardWrapper
+        readonly property bool glassReady: glass.ready
+        readonly property int padding: glassReady ? Kirigami.Units.largeSpacing : 0
+        Layout.minimumWidth: Kirigami.Units.gridUnit*18+2*padding
+        Layout.preferredWidth: Kirigami.Units.gridUnit*25+2*padding
+        Layout.minimumHeight: implicitHeight
+        Layout.preferredHeight: implicitHeight
+        implicitWidth: Kirigami.Units.gridUnit*25+2*padding
+        implicitHeight: card.implicitHeight+2*padding
+        FrostedBackground {
+            id: glass
+            anchors.fill: parent
+            wallpaper: root.wallpaperItem
+            requested: root.backgroundMode===2 && Plasmoid.formFactor===PlasmaCore.Types.Planar
+            strength: Plasmoid.configuration.blurStrength / 100
+            tintColor: Qt.rgba(Kirigami.Theme.backgroundColor.r,Kirigami.Theme.backgroundColor.g,Kirigami.Theme.backgroundColor.b,0.55)
+            onReadyChanged: if(provider.demo && ready) console.info("METEO_KDE_SMOKE glass active",sampleRegion.width,sampleRegion.height)
+        }
+        ColumnLayout {
         id: card
+        anchors.fill: parent
+        anchors.margins: cardWrapper.padding
         Component.onCompleted: if(provider.demo) console.info("METEO_KDE_SMOKE view")
         spacing:Kirigami.Units.smallSpacing
-        Layout.minimumWidth: Kirigami.Units.gridUnit*18
-        Layout.preferredWidth: Kirigami.Units.gridUnit*25
-        Layout.minimumHeight: implicitHeight
-        Layout.preferredHeight:implicitHeight
         RowLayout {
             visible:Plasmoid.configuration.showTitle
             Layout.fillWidth:true
@@ -180,5 +208,6 @@ PlasmoidItem {
             PC.Label { visible:!root.forecast; text:provider.message;wrapMode:Text.WordWrap;Layout.fillWidth:true;opacity:.7 }
         }
         PC.Label { text:"Prévisions : MET Norway (met.no)";opacity:.6;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap }
+        }
     }
 }
