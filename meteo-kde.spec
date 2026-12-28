@@ -1,7 +1,7 @@
-%global commit 42437cbda7c4d76207a39ae4dbceafb222d670c9
+%global commit 7b05261d016f9edf7eb14469a2d417951a32f716
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.4.rc4%{?dist}
+Release:        0.5.rc5%{?dist}
 Summary:        Plasmoid météo autonome pour KDE Plasma 6
 License:        MIT
 URL:            https://github.com/denamiel/Meteo-KDE
@@ -56,6 +56,8 @@ done
 %doc README.md
 %{_datadir}/plasma/plasmoids/org.denamiel.meteo/
 %changelog
+* Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.5.rc5
+- Corrige la largeur du texte de la page de configuration.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.4.rc4
 - Corrige la génération de la spécification RPM sans modifier le widget.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.3.rc3
