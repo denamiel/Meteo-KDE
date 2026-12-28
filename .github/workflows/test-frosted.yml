@@ -22,8 +22,8 @@ jobs:
           chmod 700 "$XDG_RUNTIME_DIR"
           xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- "$runner" -input tests/tst_frosted.qml -v2
       - name: Dépendances Plasma
-        run: dnf -y install plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-tools glib2
-      - name: Vérifier à partir d'un vrai bureau Plasma jetable
+        run: dnf -y install plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-tools glib2 /usr/bin/kwin_wayland qt6-qtwayland
+      - name: Vérifier dans un vrai bureau Plasma Wayland jetable
         run: |
           set -eux
           cp -a package qa-package
@@ -33,4 +33,5 @@ jobs:
           chmod 700 "$XDG_RUNTIME_DIR"
           export XDG_CURRENT_DESKTOP=KDE QT_FORCE_STDERR_LOGGING=1 QT_NO_XDG_DESKTOP_PORTAL=1
           kpackagetool6 --type Plasma/Applet -i "$PWD/qa-package"
-          xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- bash tests/test_plasma_glass.sh
+          install -Dpm 0644 data/meteo-kde.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/meteo-kde.svg"
+          dbus-run-session -- bash tests/test_plasma_glass.sh
