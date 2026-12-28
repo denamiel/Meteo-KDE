@@ -22,10 +22,16 @@ jobs:
           chmod 700 "$XDG_RUNTIME_DIR"
           xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- "$runner" -input tests/tst_frosted.qml -v2
       - name: Dépendances Plasma
-        run: dnf -y install plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-tools glib2 /usr/bin/kwin_wayland qt6-qtwayland
-      - name: Vérifier dans un vrai bureau Plasma Wayland jetable
+        run: dnf -y install plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-tools glib2 python3 python3-pillow /usr/bin/kwin_wayland qt6-qtwayland
+      - name: Valider le plasmoïde réel dans les deux moteurs de rendu
+        run: bash tests/test_plasma_viewer_glass.sh
+      - name: Vérifier dans un vrai bureau Plasma Wayland jetable si un périphérique de rendu existe
         run: |
           set -eux
+          if ! test -r /dev/udmabuf && ! compgen -G '/dev/dri/renderD*' >/dev/null; then
+            echo 'SKIP KWin complet : aucun périphérique DRM ou udmabuf dans ce conteneur. Le test Plasma Viewer reste obligatoire.'
+            exit 0
+          fi
           cp -a package qa-package
           sed -i 's/<entry name="demoMode" type="Bool"><default>false/<entry name="demoMode" type="Bool"><default>true/; s/<entry name="backgroundMode" type="Int"><default>0/<entry name="backgroundMode" type="Int"><default>2/' qa-package/contents/config/main.xml
           export QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1
@@ -34,4 +40,5 @@ jobs:
           export XDG_CURRENT_DESKTOP=KDE QT_FORCE_STDERR_LOGGING=1 QT_NO_XDG_DESKTOP_PORTAL=1
           kpackagetool6 --type Plasma/Applet -i "$PWD/qa-package"
           install -Dpm 0644 data/meteo-kde.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/meteo-kde.svg"
+          export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-meteotest
           dbus-run-session -- bash tests/test_plasma_glass.sh
