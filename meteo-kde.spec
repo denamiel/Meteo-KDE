@@ -1,7 +1,7 @@
-%global commit fe5ba1e6090204a562097c8a1e59ac78723099bd
+%global commit 4a250c15398e4c2e90fed3213a2427235372fae0
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.7.rc7%{?dist}
+Release:        0.8.rc8%{?dist}
 Summary:        Plasmoid météo autonome pour KDE Plasma 6
 License:        MIT
 URL:            https://github.com/denamiel/Meteo-KDE
@@ -53,6 +53,7 @@ for form in planar horizontal; do
     grep -F 'METEO_KDE_SMOKE hourly 6' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE decimals' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE daylight' "widget-$form.log"
+    grep -F 'METEO_KDE_SMOKE blur percentage' "widget-$form.log"
     for icon in pressure humidity wind daylight; do
         grep -F "METEO_KDE_SMOKE detail $icon" "widget-$form.log"
     done
@@ -66,6 +67,8 @@ done
 %{_datadir}/plasma/plasmoids/org.denamiel.meteo/
 %{_datadir}/icons/hicolor/scalable/apps/meteo-kde.svg
 %changelog
+* Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.8.rc8
+- Affichage du pourcentage du flou au fil du réglage.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.7.rc7
 - Verre dépoli réglable, repli sûr, icône du sélecteur et carte épurée.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.6.rc6
