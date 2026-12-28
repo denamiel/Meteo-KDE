@@ -30,7 +30,10 @@ for render in opengl software; do
   test "$status" = 124 -o "$status" = 0
   grep -F 'METEO_KDE_QA wallpaper assigned' "$work/$render.log"
   for marker in 'view' 'configuration' 'model 6 6' 'cache' 'hourly 6' 'decimals' 'daylight'; do grep -F "METEO_KDE_SMOKE $marker" "$work/$render.log"; done
-  if grep -E 'org.denamiel.meteo.*(TypeError|ReferenceError|Binding loop|Cannot assign|Invalid property|is not a type)|METEO_KDE_SMOKE configuration (impossible|échouée)' "$work/$render.log"; then exit 1; fi
+  # The upstream desktop containment calls a ShellCorona method that ViewerCorona does not provide.
+  # Exclude only the precisely observed warning of the copied test containment.
+  sed '/org\.denamiel\.meteo\.qacontainment\/contents\/ui\/main\.qml:81: TypeError: Property .isScreenUiReady. of object Plasma::Corona.*is not a function/d' "$work/$render.log" > "$work/$render.checked.log"
+  if grep -E 'TypeError|ReferenceError|Binding loop|Cannot assign|Invalid property|is not a type|METEO_KDE_SMOKE configuration (impossible|échouée)' "$work/$render.checked.log"; then exit 1; fi
   if [[ "$render" == software ]]; then
     grep -F 'METEO_KDE_QA fallback true' "$work/$render.log"
   else
