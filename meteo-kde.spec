@@ -1,7 +1,7 @@
-%global commit c3eb9bbc77a4c3c5f44d112de6e2b0f041a489f4
+%global commit 42437cbda7c4d76207a39ae4dbceafb222d670c9
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.2.rc2%{?dist}
+Release:        0.3.rc3%{?dist}
 Summary:        Plasmoid météo autonome pour KDE Plasma 6
 License:        MIT
 URL:            https://github.com/denamiel/Meteo-KDE
@@ -44,7 +44,25 @@ for form in planar horizontal; do
     test "$rc" = 124 -o "$rc" = 0
     grep -F 'METEO_KDE_SMOKE model 6 6' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE view' "widget-$form.log"
-    grep -F 'METEO_KDE_SMOKE configuration' "widget-$form.log"
+    grep -E 'METEO_KDE_SMOKE configuration "widget-$form.log"
+    grep -F 'METEO_KDE_SMOKE cache' "widget-$form.log"
+    grep -F 'METEO_KDE_SMOKE hourly 6' "widget-$form.log"
+    # Known plasmoidviewer Corona incompatibility in the distribution desktop containment, not in this applet.
+    sed '/org\.kde\.desktopcontainment\/contents\/ui\/main\.qml:63: TypeError: Property .isScreenUiReady. of object Plasma::Corona.*is not a function/d' "widget-$form.log" > "widget-$form.checked.log"
+    if grep -E 'error when loading applet|Error loading QML file|Invalid property assignment|is not a type|Cannot assign|ReferenceError|TypeError|module .* is not installed|Binding loop|METEO_KDE_SMOKE configuration (impossible|échouée)' "widget-$form.checked.log"; then exit 1; fi
+done
+%files
+%license LICENSE LICENSE-MET-Norway
+%doc README.md
+%{_datadir}/plasma/plasmoids/org.denamiel.meteo/
+%changelog
+* Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.3.rc3
+- Vérification explicite des paramètres et renforcement du contrôle graphique.
+* Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.2.rc2
+- Corrige le conflit de propriété QML et distingue les licences.
+* Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.1.rc1
+- Préversion initiale du plasmoïde météo autonome.
+ "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE cache' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE hourly 6' "widget-$form.log"
     # Known plasmoidviewer Corona incompatibility in the distribution desktop containment, not in this applet.
