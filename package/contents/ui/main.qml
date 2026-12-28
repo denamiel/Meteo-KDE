@@ -9,7 +9,7 @@ import "WeatherData.js" as Data
 
 PlasmoidItem {
     id: root
-    Plasmoid.icon: "weather-partly-cloudy"
+    Plasmoid.icon: "meteo-kde"
     readonly property int backgroundMode: Plasmoid.configuration.backgroundMode
     readonly property Item wallpaperItem: {
         if (Plasmoid.formFactor !== PlasmaCore.Types.Planar || !Plasmoid.containment)

@@ -3,7 +3,7 @@
     "Id": "org.denamiel.meteo",
     "Name": "Météo KDE",
     "Description": "Prévisions météo sobres et autonomes, données MET Norway",
-    "Icon": "weather-partly-cloudy",
+    "Icon": "meteo-kde",
     "Category": "Environment and Weather",
     "Version": "0.1.0",
     "License": "MIT",
