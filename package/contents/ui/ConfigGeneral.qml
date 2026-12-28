@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 Kirigami.FormLayout {
@@ -16,5 +17,5 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: title; text: "Afficher le nom du lieu" }
     QQC2.CheckBox { id: details; text: "Afficher pression, humidité et vent" }
     QQC2.CheckBox { id: forecast; text: "Afficher les prévisions" }
-    QQC2.Label { text: "Les coordonnées saisies sont envoyées à MET Norway. Le centre approximatif d’une commune suffit. Le fond se règle dans les options natives de Plasma."; wrapMode: Text.Wrap; implicitWidth: Kirigami.Units.gridUnit * 20 }
+    QQC2.Label { text: "Les coordonnées saisies sont envoyées à MET Norway. Le centre approximatif d’une commune suffit. Le fond se règle dans les options natives de Plasma."; wrapMode: Text.Wrap; Layout.preferredWidth: Kirigami.Units.gridUnit * 20; Layout.fillWidth: true }
 }
