@@ -1,0 +1,40 @@
+name: Vérifier Météo KDE RC6 distribuée par COPR
+on:
+  push:
+    branches: [codex/verification-rpm-rc6]
+    paths: [.github/workflows/verify-rpm-rc6.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    container: fedora:45
+    steps:
+      - name: Vérifier la distribution signée et le plasmoïde installé
+        shell: bash
+        run: |
+          set -euo pipefail
+          dnf -y install dnf5-plugins
+          dnf -y copr enable pdenams/Meteo-KDE
+          repo=copr:copr.fedorainfracloud.org:pdenams:Meteo-KDE
+          found=0
+          for attempt in {1..20}; do
+            dnf --repo="$repo" --refresh repoquery --qf '%{name} %{epoch} %{version} %{release} %{arch}' meteo-kde | tee repo-versions
+            if grep -F '0.1.0 0.6.rc6.fc45 noarch' repo-versions; then found=1; break; fi
+            sleep 15
+          done
+          test "$found" = 1
+          dnf --repo="$repo" download 'meteo-kde-0.1.0-0.6.rc6.fc45.noarch'
+          test "$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' ./*.rpm)" = 'meteo-kde-0.1.0-0.6.rc6.fc45.noarch'
+          rpm --import https://download.copr.fedorainfracloud.org/results/pdenams/Meteo-KDE/pubkey.gpg
+          rpmkeys --checksig --verbose *.rpm | tee signature
+          grep -Ei 'signature.*OK' signature
+          dnf -y install ./*.rpm
+          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' meteo-kde)" = '0.1.0-0.6.rc6.fc45'
+          test -f /usr/share/plasma/plasmoids/org.denamiel.meteo/metadata.json
+          grep -F '<entry name="demoMode" type="Bool"><default>false' /usr/share/plasma/plasmoids/org.denamiel.meteo/contents/config/main.xml
+          grep -F '<entry name="showDecimals" type="Bool"><default>true' /usr/share/plasma/plasmoids/org.denamiel.meteo/contents/config/main.xml
+          grep -F '<entry name="showDaylight" type="Bool"><default>true' /usr/share/plasma/plasmoids/org.denamiel.meteo/contents/config/main.xml
+          rpm -V meteo-kde
+          echo 'METEO KDE RC6 : dépôt, signature, installation et mode réel validés'
