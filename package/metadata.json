@@ -1,0 +1,14 @@
+{
+  "KPlugin": {
+    "Id": "org.denamiel.meteo",
+    "Name": "Météo KDE",
+    "Description": "Prévisions météo sobres et autonomes, données MET Norway",
+    "Icon": "weather-partly-cloudy",
+    "Category": "Environment and Weather",
+    "Version": "0.1.0",
+    "License": "MIT",
+    "Website": "https://github.com/denamiel/Meteo-KDE"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
