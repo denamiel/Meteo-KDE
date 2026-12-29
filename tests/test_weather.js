@@ -3,6 +3,7 @@ const plugin = require('../package/metadata.json').KPlugin;
 assert.equal(plugin.Name,'Mirivue Météo');
 assert.equal(plugin.Id,'org.denamiel.meteo');
 assert.equal(plugin.Icon,'meteo-kde');
+assert.equal(plugin.Website,'https://github.com/denamiel/Mirivue-Meteo');
 const src=fs.readFileSync(path.join(__dirname,'../package/contents/ui/WeatherData.js'),'utf8').replace(/^\.pragma library\s*/, '');
 const ctx=vm.createContext({Date,Math,Number,isFinite});vm.runInContext(src,ctx);
 assert.equal(ctx.coordinates('45,68','6.39',340),'lat=45.6800&lon=6.3900&altitude=340');
