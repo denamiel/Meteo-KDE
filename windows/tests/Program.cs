@@ -48,6 +48,8 @@ if(args.Length==1) {
     Check(actual.Count>200000&&albertville.Count(p=>p.Country=="FR")==1&&albertville.Any(p=>p.InseeCode=="73011"&&p.Label=="Albertville (73) – Savoie, France"&&p.Zone=="Europe/Paris"&&p.Altitude==null&&Math.Abs(p.Latitude-45.6647)<0.00001&&Math.Abs(p.Longitude-6.4100)<0.00001)&&albertville.Any(p=>p.Country=="US"&&p.InseeCode==null),"catalogue final : Albertville Savoie et homonymes US");
     Check(actual.Search("Rochefourchat").Any(p=>p.InseeCode=="26274"&&p.Label.Contains("(26)")),"toutes les communes : Rochefourchat");
     Check(actual.Search("saint-aubin").Where(p=>p.Name=="Saint-Aubin"&&p.InseeCode!=null).Select(p=>p.Region).Distinct().Count()>5,"homonymes départementaux");
+    Check(actual.Search("sainte clotilde").Any(p=>p.Country=="RE"&&p.IsLocality&&p.ParentCommune=="Saint-Denis"&&p.Label=="Sainte-Clotilde (974) – Saint-Denis, La Réunion, France"),"quartier Sainte-Clotilde : recherche sans trait d’union");
+    Check(actual.Search("sainte clotilde reunion").Any(p=>p.Country=="RE"&&p.IsLocality),"recherche avec territoire");
     Check(actual.Search("Saint-Denis").Any(p=>p.InseeCode=="97411"&&p.Zone=="Indian/Reunion"&&p.Label=="Saint-Denis (974) – La Réunion, France"),"catalogue final : La Réunion");
 }
 var folder=Path.Combine(Path.GetTempPath(),"MeteoWinTests-"+Guid.NewGuid());Directory.CreateDirectory(folder);
