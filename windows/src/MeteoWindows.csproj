@@ -9,7 +9,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>MeteoWindows</AssemblyName>
     <RootNamespace>MeteoWindows</RootNamespace>
-    <Version>0.1.4</Version>
+    <Version>0.1.5</Version>
     <Product>Mirivue Météo</Product>
     <Description>Widget météo pour Windows 11</Description>
     <ApplicationIcon>Assets/meteo.ico</ApplicationIcon>
@@ -21,5 +21,5 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
-  <ItemGroup><Resource Include="Assets/*.png" /></ItemGroup>
+  <ItemGroup><Resource Include="Assets/*.png" /><EmbeddedResource Include="Assets/places.tsv.gz" LogicalName="MeteoWindows.Places" /></ItemGroup>
 </Project>

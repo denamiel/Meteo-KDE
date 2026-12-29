@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 static void Check(bool truth,string tag){if(!truth)throw new Exception(tag);Console.WriteLine("OK "+tag);}
+L.Apply("fr");
 var now=new DateTimeOffset(2026,12,28,18,0,0,TimeSpan.Zero);
 var zone=TimeZoneInfo.CreateCustomTimeZone("CET",TimeSpan.FromHours(1),"CET","CET");
 var model=WeatherData.Parse(WeatherData.Fixture(now),now,zone);
@@ -26,9 +27,20 @@ Check(Sun(12,29,"0","180").Contains("J−1")&&Sun(12,29,"bad")=="—"&&Sun(12,29
 Check(WeatherData.Coordinates("45,68","6.39",340)=="lat=45.6800&lon=6.3900&altitude=340","coordonnées");
 try{WeatherData.Coordinates("45&lon=0","6.39",340);throw new Exception("injection acceptée");}catch(FormatException){Console.WriteLine("OK injection bloquée");}
 Check(WeatherData.Retry(null,403,now)==now.AddHours(6)&&WeatherData.Retry(now.AddHours(4),429,now)==now.AddHours(4),"temporisation erreurs");
+Check(L.Pick("auto","fr-CA")=="fr"&&L.Pick("auto","de-DE")=="en"&&L.Pick("fr","en-US")=="fr"&&L.Pick("en","fr-FR")=="en","langue automatique et choix manuel");
+L.Apply("en");var english=WeatherData.Parse(WeatherData.Fixture(now),now,zone);
+Check(english.Condition=="Cloudy"&&english.Direction=="W-SW"&&WeatherData.Number(8.7,1)=="8.7"&&WeatherData.DayLabel(new DateTime(2026,12,28))=="Mon","English conditions, wind, numbers and dates");
+Check(Sun(12,29)=="8 h 43 (08:15 to 16:58)"&&Sun(6,21,"90")=="24 h 00 (polar day)","English daylight");
+L.Apply("fr");
+Check(WeatherData.Coordinates("45.68","6.39",null)=="lat=45.6800&lon=6.3900","altitude automatique");
+var cityData="Albertville\tAlbertville\tFR\t84\t45.68\t6.39\t340\tEurope/Paris\t19000\nSaint-Denis\tSaint-Denis\tRE\tRE\t-20.88\t55.45\t\tIndian/Reunion\t150000\nÉvian\tEvian\tFR\t84\t46.4\t6.59\t372\tEurope/Paris\t9000";
+var catalog=Places.Read(new StringReader(cityData));
+Check(catalog.Count==3&&catalog.Search("evian").Single().Name=="Évian"&&catalog.Search("saint-denis").Single().Country=="RE","recherche locale accent et ultramarin");
+Check(catalog.Nearest(45.69,6.40)?.Name=="Albertville"&&catalog.Nearest(0,0)==null&&catalog.Nearest(-20.88,55.45)?.Altitude==null,"proximité et altitude facultative");
 var folder=Path.Combine(Path.GetTempPath(),"MeteoWinTests-"+Guid.NewGuid());Directory.CreateDirectory(folder);
 try{
-  var p=new Preferences{Latitude="45.68",Longitude="6.39",Altitude=340,ShowDecimals=false};p.Save(folder);Check(Preferences.Load(folder).Key==p.Key,"préférences persistées");
+  Check(!Preferences.Load(folder).Configured,"premier démarrage demande un lieu");
+  var p=new Preferences{TimeZoneId="Indian/Reunion",Language="en",Latitude="45.68",Longitude="6.39",Altitude=340,ShowDecimals=false};p.Save(folder);Check(Preferences.Load(folder).Key==p.Key&&Preferences.Load(folder).Language=="en"&&Preferences.Load(folder).Zone.Id.Contains("Reunion"),"préférences persistées");
   var handler=new Mock();using(var c=new WeatherClient(folder,handler)){
     var a=await c.Refresh(p,CancellationToken.None);var b=await c.Refresh(p,CancellationToken.None);
     Check(a.Forecast!=null&&b.Forecast!=null&&handler.Count==1,"cache bloque requêtes répétées");

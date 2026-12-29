@@ -22,7 +22,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Signature de développement non vérifiée' }
     Add-AppxPackage -Path $signed -ErrorAction Stop
     $installed=Get-AppxPackage -Name $packageName
-    if (!$installed -or $installed.Version.ToString() -ne '0.1.4.0') { throw 'Paquet non installé à la version attendue' }
+    if (!$installed -or $installed.Version.ToString() -ne '0.1.5.0') { throw 'Paquet non installé à la version attendue' }
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -53,6 +53,7 @@ public static class ActivateMeteo {
     Write-Host "Activated process exited; exit code: $exitCode"
     if (($null -ne $exitCode -and $exitCode -ne 0) -or !(Test-Path $png)) { throw 'MSIX launch failed' }
     $report=Get-Content (Join-Path $PWD 'meteo-glass-test.txt') -Raw
+    if ($report -notmatch 'aide démarrage Store et portable OK' -or $report -notmatch 'English forecast and help OK') {throw 'Help or localization not exercised'}
     if ($report -notmatch 'MSIX identity: MeteoWindows.Development') { throw 'Identité du processus non confirmée' }
     Write-Host $report
     Write-Host 'METEO_MSIX_INSTALLED_SMOKE_OK'

@@ -28,6 +28,7 @@ try {
     Copy-Item "$root/LICENSE" "$stage/LICENSE-code.txt"
     Copy-Item "$root/package/contents/icons/LICENSE" "$stage/LICENSE-icones-MET.txt"
     Copy-Item "$root/windows/msix/PRIVACY.md" "$stage/CONFIDENTIALITE.txt"
+    Copy-Item "$root/windows/msix/LICENSE-GEONAMES.txt" "$stage/LICENSE-GeoNames.txt"
     $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory | Where-Object { Test-Path "$($_.FullName)\x64\makeappx.exe" } | Sort-Object Name -Descending | Select-Object -First 1
     if (!$sdk) { throw 'Windows SDK introuvable' }
     & "$($sdk.FullName)\x64\makeappx.exe" pack /d $stage /p $Output /o

@@ -11,3 +11,13 @@ La première ouverture importe, si accessible, les préférences du widget porta
 - Microsoft signe le paquet après certification. Choisir la diffusion privée (groupe du compte Microsoft du testeur), prix gratuit, Windows 11. Le compte développeur et l'acceptation des conditions doivent être validés par le propriétaire.
 - Prévoir une fiche en français, les captures du widget, la politique de confidentialité hébergée avec une URL HTTPS stable, et justifier `runFullTrust` : application WPF de bureau classique avec fenêtre outil, icône de notification, accès en lecture au papier peint et prévisions HTTPS ; pas de service ni d'élévation.
 - Tester l'installation du paquet sur Windows, puis vérifier les exigences de certification avant soumission. La validation de CI n'est pas la certification Microsoft.
+
+## Version 0.1.5 : localisation et langue
+
+- Une seule application : français ou anglais selon la langue d'affichage de Windows, choix manuel possible. Le système métrique est conservé.
+- Premier démarrage sans lieu imposé ; la recherche de ville utilise l'index GeoNames cities500 embarqué, transformé et comprimé lors de la construction. Données GeoNames sous CC BY 4.0 : https://www.geonames.org/ ; source https://download.geonames.org/export/dump/ ; empreinte de l'archive consignée dans la CI.
+- Le bouton « Me localiser » requiert une action explicite et demande l'autorisation Windows. La position approximative proposée n'est utilisée pour MET Norway qu'après enregistrement. Refus ou échec : recherche locale et coordonnées manuelles restent accessibles. Aucune surveillance en arrière-plan.
+- La recherche propose l'altitude facultative et le fuseau horaire IANA du lieu. Les coordonnées manuelles utilisent le fuseau du système.
+- « Aide… » depuis le menu contextuel, la zone de notification et les réglages explique le démarrage automatique natif.
+- Tests matériels nécessaires : consentement/refus de localisation réelle sur Windows 11 ; aucun test simulé n'est une preuve de fonctionnement de la géolocalisation physique.
+- Avant nouvelle soumission privée : fiche française et anglaise, politique de confidentialité mise à jour, capability location expliquée, prix gratuit et audience privée inchangés. Publication publique séparée.

@@ -15,9 +15,13 @@ namespace MeteoWindows;
 public sealed class Preferences
 {
     public string Place {get;set;} = "Albertville";
+    public bool Configured {get;set;}=true;
     public string Latitude {get;set;} = "45.68";
     public string Longitude {get;set;} = "6.39";
-    public int Altitude {get;set;} = 340;
+    public int? Altitude {get;set;} = 340;
+    public string Language {get;set;} = "auto";
+    public string? TimeZoneId {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore] public TimeZoneInfo Zone {get { try{return string.IsNullOrEmpty(TimeZoneId)?TimeZoneInfo.Local:TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);}catch(TimeZoneNotFoundException){return TimeZoneInfo.Local;}catch(InvalidTimeZoneException){return TimeZoneInfo.Local;} }}
     public bool ShowTitle {get;set;} = true;
     public bool ShowDetails {get;set;} = true;
     public bool ShowForecast {get;set;} = true;
@@ -34,10 +38,12 @@ public sealed class Preferences
         try {
             var p=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Path.Combine(folder,"preferences.json")))!;
             _=p.Key;
-            if(string.IsNullOrWhiteSpace(p.Place)||p.Place.Length>80||p.Background<0||p.Background>2||p.Intensity<0||p.Intensity>100||!double.IsFinite(p.Width)) return new();
+            if(string.IsNullOrWhiteSpace(p.Place)||p.Place.Length>80||p.Background<0||p.Background>2||p.Intensity<0||p.Intensity>100||!double.IsFinite(p.Width)) return new(){Configured=false,Place=""};
             p.Width=Math.Clamp(p.Width,400,850);
+            if(p.Language is not ("auto" or "fr" or "en"))p.Language="auto";
+            if(p.TimeZoneId?.Length>100)p.TimeZoneId=null;
             return p;
-        } catch {return new();}
+        } catch {return new(){Configured=false,Place=""};}
     }
     public void Save(string folder) => Storage.Write(Path.Combine(folder,"preferences.json"), JsonSerializer.Serialize(this));
 }
@@ -63,25 +69,25 @@ public sealed class Day
 public sealed record Forecast(double Temperature,string Symbol,string Condition,double? Pressure,double? Humidity,double? Wind,string Direction,List<Day> Daily,List<Hour> Hourly);
 public static class WeatherData
 {
-    static readonly CultureInfo Fr=CultureInfo.GetCultureInfo("fr-FR");
+    
     static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
-    public static string Coordinates(string lat,string lon,int altitude) {
+    public static string Coordinates(string lat,string lon,int? altitude) {
         static double Coord(string value,int max) {
             var text=value.Trim().Replace(',','.');
             if(!Regex.IsMatch(text,@"^[+-]?\d+(?:\.\d{1,4})?$")||!double.TryParse(text,NumberStyles.Float,CultureInfo.InvariantCulture,out double n)||!double.IsFinite(n)||Math.Abs(n)>max)
-                throw new FormatException("Coordonnées invalides");
+                throw new FormatException(L.T("Coordonnées invalides","Invalid coordinates"));
             return n;
         }
-        if(altitude< -400||altitude>9000)throw new FormatException("Altitude invalide");
-        return FormattableString.Invariant($"lat={Coord(lat,90):F4}&lon={Coord(lon,180):F4}&altitude={altitude}");
+        if(altitude is < -400 or >9000)throw new FormatException(L.T("Altitude invalide","Invalid elevation"));
+        return FormattableString.Invariant($"lat={Coord(lat,90):F4}&lon={Coord(lon,180):F4}")+(altitude.HasValue?FormattableString.Invariant($"&altitude={altitude.Value}"):"");
     }
-    public static string Number(double? x,int decimals) => x.HasValue && double.IsFinite(x.Value) ? Math.Round(x.Value,decimals,MidpointRounding.AwayFromZero).ToString("N"+decimals,Fr):"—";
+    public static string Number(double? x,int decimals) => x.HasValue && double.IsFinite(x.Value) ? Math.Round(x.Value,decimals,MidpointRounding.AwayFromZero).ToString("N"+decimals,L.Culture):"—";
     public static string Degrees(double? x,int digits) => x.HasValue?Number(x,digits)+"°":"—";
     public static string Temperature(double? x,int digits) => x.HasValue?Number(x,digits)+" °C":"—";
     // Same NOAA approximation and minute rounding as the Plasma widget.
     sealed record SolarDay(int Minutes,double Half,double EquationTime);
     static SolarDay Solar(DateTime date,double lat) {
-        if(Math.Abs(lat)>90||!double.IsFinite(lat))throw new FormatException("Latitude invalide");
+        if(Math.Abs(lat)>90||!double.IsFinite(lat))throw new FormatException(L.T("Latitude invalide","Invalid latitude"));
         double g=2*Math.PI*(date.DayOfYear-1)/(DateTime.IsLeapYear(date.Year)?366:365),
             dec=0.006918-0.399912*Math.Cos(g)+0.070257*Math.Sin(g)-0.006758*Math.Cos(2*g)+0.000907*Math.Sin(2*g)-0.002697*Math.Cos(3*g)+0.001480*Math.Sin(3*g), p=lat*Math.PI/180;
         double x=(Math.Cos(90.833*Math.PI/180)-Math.Sin(p)*Math.Sin(dec))/(Math.Cos(p)*Math.Cos(dec));
@@ -103,8 +109,8 @@ public static class WeatherData
     public static string DaylightWithTimes(DateTime date,string latitude,string longitude,TimeZoneInfo zone) {
         if(!SolarAngle(latitude,90,out double lat))return "—";
         var day=Solar(date,lat);string label=Duration(day.Minutes);
-        if(day.Minutes==0&&day.Half==0)return label+" (nuit polaire)";
-        if(day.Minutes==1440&&day.Half==720)return label+" (jour polaire)";
+        if(day.Minutes==0&&day.Half==0)return label+L.T(" (nuit polaire)"," (polar night)");
+        if(day.Minutes==1440&&day.Half==720)return label+L.T(" (jour polaire)"," (polar day)");
         if(!SolarAngle(longitude,180,out double lon))return label;
         var midnight=new DateTimeOffset(date.Year,date.Month,date.Day,0,0,0,TimeSpan.Zero);
         double noon=720-4*lon-day.EquationTime;
@@ -113,18 +119,18 @@ public static class WeatherData
         string Clock(DateTimeOffset utc) {
             var local=TimeZoneInfo.ConvertTime(utc,zone);
             int offset=(local.Date-date.Date).Days;
-            return local.ToString("HH:mm",Inv)+(offset==0?"":$" (J{(offset>0?"+":"−")}{Math.Abs(offset)})");
+            return local.ToString("HH:mm",Inv)+(offset==0?"":$" ({L.T("J","D")}{(offset>0?"+":"−")}{Math.Abs(offset)})");
         }
-        return $"{label} (de {Clock(rise)} à {Clock(set)})";
+        return L.French?$"{label} (de {Clock(rise)} à {Clock(set)})":$"{label} ({Clock(rise)} to {Clock(set)})";
     }
-    public static string DayLabel(DateTime d) => new[]{"dim.","lun.","mar.","mer.","jeu.","ven.","sam."}[(int)d.DayOfWeek];
+    public static string DayLabel(DateTime d) => (L.French?new[]{"dim.","lun.","mar.","mer.","jeu.","ven.","sam."}:new[]{"Sun","Mon","Tue","Wed","Thu","Fri","Sat"})[(int)d.DayOfWeek];
     public static string Condition(string code) {
         var c=Regex.Replace(code,"_(day|night|polartwilight)$","");
-        return c switch {"clearsky"=>"Ciel dégagé","fair"=>"Peu nuageux","partlycloudy"=>"Partiellement nuageux","cloudy"=>"Nuageux","fog"=>"Brouillard",
-           _ when c.Contains("thunder")=>"Orages",_ when c.Contains("sleet")=>"Pluie et neige",_ when c.Contains("snow")=>c.Contains("shower")?"Averses de neige":"Neige",
-           _ when c.Contains("rain")=>c.Contains("shower")?"Averses":"Pluie",_=>"Indisponible"};
+        return c switch {"clearsky"=>L.T("Ciel dégagé","Clear sky"),"fair"=>L.T("Peu nuageux","Mostly clear"),"partlycloudy"=>L.T("Partiellement nuageux","Partly cloudy"),"cloudy"=>L.T("Nuageux","Cloudy"),"fog"=>L.T("Brouillard","Fog"),
+           _ when c.Contains("thunder")=>L.T("Orages","Thunderstorms"),_ when c.Contains("sleet")=>L.T("Pluie et neige","Sleet"),_ when c.Contains("snow")=>c.Contains("shower")?L.T("Averses de neige","Snow showers"):L.T("Neige","Snow"),
+           _ when c.Contains("rain")=>c.Contains("shower")?L.T("Averses","Rain showers"):L.T("Pluie","Rain"),_=>L.T("Indisponible","Unavailable")};
     }
-    public static string Direction(double? d) => d.HasValue?new[]{"N","N-NE","NE","E-NE","E","E-SE","SE","S-SE","S","S-SO","SO","O-SO","O","O-NO","NO","N-NO"}[(int)Math.Round(((d.Value%360+360)%360)/22.5,MidpointRounding.AwayFromZero)%16]:"";
+    public static string Direction(double? d) => d.HasValue?(L.French?new[]{"N","N-NE","NE","E-NE","E","E-SE","SE","S-SE","S","S-SO","SO","O-SO","O","O-NO","NO","N-NO"}:new[]{"N","N-NE","NE","E-NE","E","E-SE","SE","S-SE","S","S-SW","SW","W-SW","W","W-NW","NW","N-NW"})[(int)Math.Round(((d.Value%360+360)%360)/22.5,MidpointRounding.AwayFromZero)%16]:"";
     static JsonElement Get(JsonElement j,string name) => j.ValueKind==JsonValueKind.Object&&j.TryGetProperty(name,out var x)?x:default;
     static double? Num(JsonElement j,string name) => Get(j,name).ValueKind==JsonValueKind.Number&&Get(j,name).TryGetDouble(out double n)&&double.IsFinite(n)?n:null;
     static string? Str(JsonElement j,string name) => Get(j,name).ValueKind==JsonValueKind.String?Get(j,name).GetString():null;
@@ -136,8 +142,8 @@ public static class WeatherData
     public static Forecast Parse(string json,DateTimeOffset now, TimeZoneInfo zone) {
         using var doc=JsonDocument.Parse(json);
         var props=Get(doc.RootElement,"properties");var units=Get(Get(props,"meta"),"units");var entries=Get(props,"timeseries");
-        if(Str(units,"air_temperature")!="celsius"||Str(units,"wind_speed")!="m/s")throw new FormatException("Unités inattendues");
-        if(entries.ValueKind!=JsonValueKind.Array||entries.GetArrayLength()>10000)throw new FormatException("Prévisions absentes");
+        if(Str(units,"air_temperature")!="celsius"||Str(units,"wind_speed")!="m/s")throw new FormatException(L.T("Unités inattendues","Unexpected units"));
+        if(entries.ValueKind!=JsonValueKind.Array||entries.GetArrayLength()>10000)throw new FormatException(L.T("Prévisions absentes","Forecast missing"));
         var rows=new List<Row>();
         foreach(var e in entries.EnumerateArray()) {
             var data=Get(e,"data");var info=Get(Get(data,"instant"),"details");double? t=Num(info,"air_temperature");
@@ -145,7 +151,7 @@ public static class WeatherData
                 rows.Add(new(time,data,info,t.Value));
         }
         rows=rows.OrderBy(r=>r.Time).GroupBy(r=>r.Time).Select(g=>g.First()).ToList();
-        if(rows.Count==0||rows[^1].Time<now)throw new FormatException("Prévisions expirées");
+        if(rows.Count==0||rows[^1].Time<now)throw new FormatException(L.T("Prévisions expirées","Forecast expired"));
         int k=Math.Max(0,rows.FindLastIndex(r=>r.Time<=now)); var c=rows[k];
         var code=Symbol(c.Data,"next_1_hours","next_6_hours","next_12_hours");
         DateTime Local(DateTimeOffset t)=>TimeZoneInfo.ConvertTime(t,zone).DateTime;
@@ -193,7 +199,7 @@ public sealed class WeatherClient: IDisposable
         this.folder=folder;
         client=handler==null?new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate}):new HttpClient(handler);
         client.Timeout=TimeSpan.FromSeconds(20);
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Meteo-Windows/0.1.4 (+https://github.com/denamiel/Meteo-KDE)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mirivue-Meteo/0.1.5 (+https://github.com/denamiel/Meteo-KDE)");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         client.MaxResponseContentBufferSize=1_000_000;
     }
@@ -207,13 +213,13 @@ public sealed class WeatherClient: IDisposable
         } catch {return null;}
     }
     void Save(CacheEntry e) {memory=e;try{Storage.Write(Path.Combine(folder,"forecast.json"),JsonSerializer.Serialize(e));}catch(IOException){}catch(UnauthorizedAccessException){}}
-    static Forecast? Model(CacheEntry? e,DateTimeOffset now) {
-        try{return e!=null&&!string.IsNullOrEmpty(e.Body)?WeatherData.Parse(e.Body,now,TimeZoneInfo.Local):null;}catch(FormatException){return null;}catch(JsonException){return null;}
+    static Forecast? Model(CacheEntry? e,DateTimeOffset now,TimeZoneInfo zone) {
+        try{return e!=null&&!string.IsNullOrEmpty(e.Body)?WeatherData.Parse(e.Body,now,zone):null;}catch(FormatException){return null;}catch(JsonException){return null;}
     }
     public async Task<WeatherResult> Refresh(Preferences p,CancellationToken cancel) {
-        string key=p.Key;var now=DateTimeOffset.UtcNow;var entry=Read(key);var model=Model(entry,now);
+        string key=p.Key;var now=DateTimeOffset.UtcNow;var entry=Read(key);var model=Model(entry,now,p.Zone);
         if(entry!=null&&model!=null&&now<entry.Expires)return new(model,entry.Updated,"");
-        if(entry!=null&&now<entry.Retry)return new(model,entry.Updated,model==null?"Météo momentanément indisponible":"Dernières prévisions disponibles");
+        if(entry!=null&&now<entry.Retry)return new(model,entry.Updated,model==null?L.T("Météo momentanément indisponible","Weather temporarily unavailable"):L.T("Dernières prévisions disponibles","Last available forecast"));
         entry??=new(key,"",DateTimeOffset.MinValue,null,DateTimeOffset.MinValue,DateTimeOffset.MinValue);
         int status=0; DateTimeOffset? retry=null;
         using var req=new HttpRequestMessage(HttpMethod.Get,"https://api.met.no/weatherapi/locationforecast/2.0/complete?"+key);
@@ -227,18 +233,18 @@ public sealed class WeatherClient: IDisposable
                 entry=entry with{Expires=WeatherData.Expiry(resp.Content.Headers.Expires,now),Updated=now,Retry=DateTimeOffset.MinValue};Save(entry);return new(model,now,"");
             }
             if(status is 200 or 203) {
-                if(resp.Content.Headers.ContentLength>1_000_000)throw new FormatException("Réponse trop grande");
+                if(resp.Content.Headers.ContentLength>1_000_000)throw new FormatException(L.T("Réponse trop grande","Response too large"));
                 using var input=await resp.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
                 using var ms=new MemoryStream();byte[] buffer=new byte[8192];int n;
-                while((n=await input.ReadAsync(buffer,timeout.Token).ConfigureAwait(false))>0){if(ms.Length+n>1_000_000)throw new FormatException("Réponse trop grande");ms.Write(buffer,0,n);}
+                while((n=await input.ReadAsync(buffer,timeout.Token).ConfigureAwait(false))>0){if(ms.Length+n>1_000_000)throw new FormatException(L.T("Réponse trop grande","Response too large"));ms.Write(buffer,0,n);}
                 string body=System.Text.Encoding.UTF8.GetString(ms.ToArray());
-                model=WeatherData.Parse(body,now,TimeZoneInfo.Local);
+                model=WeatherData.Parse(body,now,p.Zone);
                 entry=new(key,body,WeatherData.Expiry(resp.Content.Headers.Expires,now),resp.Content.Headers.LastModified,now,DateTimeOffset.MinValue);Save(entry);return new(model,now,"");
             }
         } catch(OperationCanceledException) when(cancel.IsCancellationRequested){throw;}
           catch(Exception e) when(e is HttpRequestException or OperationCanceledException or IOException or FormatException or JsonException){status=0;}
         now=DateTimeOffset.UtcNow;entry=entry with{Retry=WeatherData.Retry(retry,status,now)};Save(entry);
-        model=Model(entry,now);return new(model,entry.Updated, model!=null?"Dernières prévisions disponibles":status==0?"Météo indisponible":$"Météo indisponible (HTTP {status})");
+        model=Model(entry,now,p.Zone);return new(model,entry.Updated, model!=null?L.T("Dernières prévisions disponibles","Last available forecast"):status==0?L.T("Météo indisponible","Weather unavailable"):L.French?$"Météo indisponible (HTTP {status})":$"Weather unavailable (HTTP {status})");
     }
     public void Dispose()=>client.Dispose();
 }
