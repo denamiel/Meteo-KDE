@@ -68,6 +68,7 @@ internal sealed class Controller:IDisposable
         var menu=new Forms.ContextMenuStrip();
         menu.Items.Add("Afficher",null,(_,_)=>app.Dispatcher.Invoke(Show));
         menu.Items.Add("Configurer…",null,(_,_)=>app.Dispatcher.Invoke(Configure));
+        menu.Items.Add("Aide…",null,(_,_)=>app.Dispatcher.Invoke(Help));
         menu.Items.Add("Quitter",null,(_,_)=>app.Dispatcher.Invoke(Quit));
         tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>app.Dispatcher.Invoke(Show);
         timer.Start();_=Refresh();
@@ -77,7 +78,7 @@ internal sealed class Controller:IDisposable
     }
     void CreateCard() {
         var old=card;var left=P.Left;var top=P.Top;
-        var next=new Card(P,Show,Configure,Quit,()=>_=Refresh(),value=>{hourly=value;card?.Render(result,busy,hourly);},demo);
+        var next=new Card(P,Show,Configure,Help,Quit,()=>_=Refresh(),value=>{hourly=value;card?.Render(result,busy,hourly);},demo);
         card=next;app.MainWindow=next;
         next.Render(result,busy,hourly);
         next.Closing+=(_,e)=>{if(!quitting&&ReferenceEquals(card,next)){e.Cancel=true;RememberLocation();next.Hide();TrySave();}};
@@ -92,6 +93,12 @@ internal sealed class Controller:IDisposable
         Show();RememberLocation();var w=new SettingsWindow(P){Owner=card};card.IsSettingsOpen=true;bool? accepted;try{accepted=w.ShowDialog();}finally{card.IsSettingsOpen=false;}if(accepted!=true){card.SendToDesktop();return;}
         bool locationChanged=P.Key!=w.Result!.Key;P=w.Result!;
         if(locationChanged)result=null;TrySave();CreateCard();if(locationChanged)_=Refresh();
+    }
+    void Help() {
+        if(card==null||card.IsSettingsOpen)return;
+        Show();card.IsSettingsOpen=true;
+        try{new HelpWindow(PackageSupport.HasIdentity){Owner=card}.ShowDialog();}
+        finally{card.IsSettingsOpen=false;card.SendToDesktop();}
     }
     async Task Refresh() {
         if(busy||quitting)return;
@@ -131,6 +138,12 @@ internal sealed class Controller:IDisposable
         hourly=true; card.Render(result,false,hourly);card.UpdateLayout();if(card.ForecastCount!=6)throw new InvalidOperationException("Vue horaire");
         int originalRows=card.LayoutRows; P.ShowDetails=false;P.ShowDaylight=false;P.ShowDecimals=true;card.Render(result,false,false);if(card.SolarLabel!=null||card.LayoutRows>originalRows-4)throw new InvalidOperationException("Configuration non appliquée");
         var settings=new SettingsWindow(P); if(!settings.BlurLabel.Text.Contains("65 %")) throw new InvalidOperationException("Pourcentage initial absent"); settings.BlurSlider.Value=35; if(!settings.BlurLabel.Text.Contains("35 %")) throw new InvalidOperationException("Pourcentage non actualisé"); settings.BlurSlider.Value=100; if(!settings.BlurLabel.Text.Contains("100 %")) throw new InvalidOperationException("Pourcentage maximum absent"); settings.Close();
+        if(!card.ContextMenu.Items.OfType<MenuItem>().Any(item=>Equals(item.Header,"Aide…"))||!Equals(settings.HelpButton.Content,"Aide…"))throw new InvalidOperationException("Entrée Aide absente");
+        var help=new HelpWindow(true){Owner=card};bool helpShown=false;
+        help.Loaded+=(_,_)=>{helpShown=help.Body.Text.Contains("Applications → Démarrage")&&help.Body.Text.Contains("Mirivue Météo");help.Dispatcher.BeginInvoke(new Action(help.Close));};
+        help.ShowDialog();if(!helpShown)throw new InvalidOperationException("Aide Store non affichée");
+        var portableHelp=new HelpWindow(false);if(!portableHelp.Body.Text.Contains("shell:startup"))throw new InvalidOperationException("Aide portable absente");portableHelp.Close();
+        File.AppendAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "meteo-glass-test.txt"),"; aide démarrage Store et portable OK");
         card.ForceFallbackForTest();if(card.GlassReady)throw new InvalidOperationException("Repli fond incorrect");
         P.Background=1;CreateCard();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle); DesktopWindowStyle.AssertToolWindow(card!);
         if(!card!.AllowsTransparency)throw new InvalidOperationException("Fond transparent");
@@ -162,7 +175,7 @@ internal sealed class Card:Window
     Brush Fg=>highContrast?SystemColors.WindowTextBrush:Brush("#FFF5F5F5");
     Brush Muted=>highContrast?SystemColors.GrayTextBrush:Brush("#FFCCCCD4");
     Brush Accent=>highContrast?SystemColors.HighlightBrush:Brush("#FF35A4D3");
-    public Card(Preferences prefs,Action show,Action configure,Action quit,Action refresh,Action<bool> toggle,bool demo=false) {
+    public Card(Preferences prefs,Action show,Action configure,Action help,Action quit,Action refresh,Action<bool> toggle,bool demo=false) {
         this.demo=demo;p=prefs;this.configure=configure;this.refresh=refresh;this.toggle=toggle;requestedGlass=p.Background==2;
         Title="Mirivue Météo";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;ShowActivated=false;
         AllowsTransparency=p.Background!=0 && !highContrast;
@@ -172,7 +185,7 @@ internal sealed class Card:Window
         content=new StackPanel{Orientation=Orientation.Vertical};
         surface.Child=content; Content=surface;
         ContextMenu=new ContextMenu();
-        AddMenu("Configurer…",configure);AddMenu("Actualiser",refresh);AddMenu("Quitter",quit);
+        AddMenu("Configurer…",configure);AddMenu("Actualiser",refresh);AddMenu("Aide…",help);AddMenu("Quitter",quit);
         if(requestedGlass){
             ContextMenu.Items.Add(new Separator());
             var glassStatus=new MenuItem{IsEnabled=false};
@@ -313,6 +326,7 @@ internal sealed class SettingsWindow:Window
     public Preferences? Result{get;private set;}
     internal TextBlock BlurLabel{get;}
     internal Slider BlurSlider{get;}
+    internal Button HelpButton{get;}
     public SettingsWindow(Preferences p){
         Title="Configurer Mirivue Météo";Width=495;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
         var root=new StackPanel{Margin=new Thickness(16),Orientation=Orientation.Vertical};Content=root;
@@ -329,6 +343,8 @@ internal sealed class SettingsWindow:Window
         var credits=new TextBlock{Text="Données : MET Norway (CC BY 4.0). Prévisions agrégées localement ; durée théorique du jour. Icônes MET Norway (MIT).",TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,8,0,4)};root.Children.Add(credits);
         var links=new TextBlock();foreach(var pair in new[]{("MET Norway","https://api.met.no/doc/License"),("Licence CC BY 4.0","https://creativecommons.org/licenses/by/4.0/")}) {var hyperlink=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(pair.Item1)){NavigateUri=new Uri(pair.Item2)};hyperlink.RequestNavigate+=(_,e)=>Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri){UseShellExecute=true});links.Inlines.Add(hyperlink);links.Inlines.Add("   ");}root.Children.Add(links);
         var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
+        HelpButton=new Button{Content="Aide…",Padding=new Thickness(14,5,14,5),Margin=new Thickness(0,0,8,0)};
+        HelpButton.Click+=(_,_)=>new HelpWindow(PackageSupport.HasIdentity){Owner=this}.ShowDialog();actions.Children.Add(HelpButton);
         var ok=new Button{Content="Enregistrer",IsDefault=true,Padding=new Thickness(14,5,14,5)};var cancel=new Button{Content="Annuler",IsCancel=true,Padding=new Thickness(14,5,14,5),Margin=new Thickness(8,0,0,0)};actions.Children.Add(ok);actions.Children.Add(cancel);root.Children.Add(actions);
         ok.Click+=(_,_)=>{
             try{
@@ -337,5 +353,22 @@ internal sealed class SettingsWindow:Window
                 _=newPrefs.Key;Result=newPrefs;DialogResult=true;
             }catch(FormatException e){MessageBox.Show(e.Message,"Coordonnées",MessageBoxButton.OK,MessageBoxImage.Warning);}
         };
+    }
+}
+
+internal sealed class HelpWindow:Window
+{
+    internal TextBlock Body{get;}
+    public HelpWindow(bool packaged){
+        Title="Aide — Mirivue Météo";Width=455;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
+        var root=new StackPanel{Margin=new Thickness(18)};Content=root;
+        root.Children.Add(new TextBlock{Text="Lancement à l’ouverture de session",FontSize=17,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)});
+        Body=new TextBlock{TextWrapping=TextWrapping.Wrap,Text=packaged?
+            "1. Ouvre les paramètres de Windows (Win + I).\n2. Va dans Applications → Démarrage.\n3. Active Mirivue Météo.\n\nPour désactiver le lancement automatique, désactive la même option. Si tu utilisais l’ancienne version portable, retire son raccourci de démarrage avant d’activer celui de la version Store.":
+            "Pour lancer la version portable à l’ouverture de session, crée un raccourci vers MeteoWindows.exe. Ouvre Win + R, saisis shell:startup, puis place le raccourci dans le dossier. Pour arrêter le lancement automatique, retire uniquement ce raccourci."};
+        root.Children.Add(Body);
+        root.Children.Add(new TextBlock{Text="Astuce : un clic droit sur le widget ou son icône dans la zone de notification permet d’accéder aux réglages et de quitter l’application.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,10)});
+        var close=new Button{Content="Fermer",IsDefault=true,IsCancel=true,Padding=new Thickness(16,6,16,6),HorizontalAlignment=HorizontalAlignment.Right};
+        close.Click+=(_,_)=>Close();root.Children.Add(close);
     }
 }
