@@ -1,7 +1,7 @@
-%global commit 570f162e29f7421cd15f92670a10cedb926a15e7
+%global commit dc1fb12f50a6440308054b40be546dcace4410ac
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.10.rc10%{?dist}
+Release:        0.11.rc11%{?dist}
 Summary:        Mirivue Météo - plasmoïde météo autonome pour KDE Plasma 6
 License:        MIT AND CC-BY-4.0 AND etalab-2.0
 URL:            https://github.com/denamiel/Meteo-KDE
@@ -87,6 +87,9 @@ done
 %{_datadir}/applications/org.denamiel.meteo-location.desktop
 %{_libdir}/qt6/qml/org/denamiel/meteolocation/
 %changelog
+* Tue Dec 29 2026 Meteo KDE contributors - 0.1.0-0.11.rc11
+- Recherche locale de villes et communes, géolocalisation facultative et fuseau horaire du lieu.
+- Migration du paquet vers le module Qt natif, sans changement d'identifiant ni des réglages.
 * Tue Dec 29 2026 Meteo KDE contributors - 0.1.0-0.10.rc10
 - Nouveau nom visible : Mirivue Météo. Identifiant, paquet et réglages inchangés.
 * Tue Dec 29 2026 Meteo KDE contributors - 0.1.0-0.9.rc9

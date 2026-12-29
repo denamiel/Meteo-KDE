@@ -34,10 +34,12 @@ jobs:
           test -s "$old"
           dnf -y install "$old"
           test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' meteo-kde)" = '0.1.0-0.10.rc10.fc45.noarch'
-          # Candidate source = workflow's exact checked-out commit. Spec publishing pin remains untouched until qualification.
-          source=$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)
+          # Qualify the exact release spec and its pinned source; reject unrelated source changes.
+          source=$(awk '/^%global commit / {print $3}' meteo-kde.spec)
+          test "$source" = 'dc1fb12f50a6440308054b40be546dcace4410ac'
+          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code "$source" HEAD -- . ':!meteo-kde.spec' ':!.github/workflows/qualification-location.yml'
           git -c safe.directory="$GITHUB_WORKSPACE" archive --format=tar.gz --prefix="Meteo-KDE-$source/" "$source" > "$work/SOURCES/Meteo-KDE-$source.tar.gz"
-          sed -e "s/^%global commit .*/%global commit $source/" -e 's/0\.10\.rc10%/0.11.rc11%/' meteo-kde.spec > "$work/candidate.spec"
+          cp meteo-kde.spec "$work/candidate.spec"
           rpmbuild -bb --define "_topdir $work" "$work/candidate.spec"
           candidate="$work/RPMS/x86_64/meteo-kde-0.1.0-0.11.rc11.fc45.x86_64.rpm"
           test -s "$candidate"
