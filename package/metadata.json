@@ -1,7 +1,7 @@
 {
   "KPlugin": {
     "Id": "org.denamiel.meteo",
-    "Name": "Météo KDE",
+    "Name": "Mirivue Météo",
     "Description": "Prévisions météo sobres et autonomes, données MET Norway",
     "Icon": "meteo-kde",
     "Category": "Environment and Weather",

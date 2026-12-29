@@ -1,4 +1,4 @@
-# Météo KDE
+# Mirivue Météo
 
 Plasmoïde autonome pour Plasma 6, inspiré de la disposition épurée d’une carte météo Home Assistant. Il ne communique pas avec Home Assistant, ne nécessite aucun jeton et n'utilise pas de WebView.
 
@@ -24,9 +24,9 @@ Les mises à jour sont ensuite distribuées par DNF.
 kpackagetool6 --type Plasma/Applet --install meteo-kde.plasmoid
 ```
 
-Puis **Ajouter des composants graphiques → Météo KDE**. Les mises à jour d’une archive se font avec `kpackagetool6 --type Plasma/Applet --upgrade meteo-kde.plasmoid`.
+Puis **Ajouter des composants graphiques → Mirivue Météo**. Les mises à jour d’une archive se font avec `kpackagetool6 --type Plasma/Applet --upgrade meteo-kde.plasmoid`.
 
-Le lieu et les coordonnées se règlent dans « Configurer Météo KDE ». Pour Albertville, le centre approximatif est 45,68° N / 6,39° E, altitude 340 m. Pour des prévisions dans un autre fuseau, les heures restent celles du système.
+Le lieu et les coordonnées se règlent dans « Configurer Mirivue Météo ». Pour Albertville, le centre approximatif est 45,68° N / 6,39° E, altitude 340 m. Pour des prévisions dans un autre fuseau, les heures restent celles du système.
 
 ## Sources et licences
 
