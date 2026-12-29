@@ -1,0 +1,60 @@
+name: Météo Windows — qualification MSIX
+on:
+  push:
+    branches: [codex/meteo-windows-store]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet run --project windows/tests/Tests.csproj -c Release
+      - run: |
+          python -m pip install cairosvg==2.8.2 pillow==12.0.0
+          python windows/generate-icons.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msix-assets
+          path: |
+            windows/src/Assets/
+            windows/msix/assets/
+          if-no-files-found: error
+          retention-days: 7
+  package:
+    needs: assets
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: msix-assets
+          path: windows
+      - name: Compiler et créer le MSIX de développement
+        shell: pwsh
+        run: |
+          dotnet run --project windows/tests/Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw "Échec des tests modèle" }
+          ./windows/msix/pack.ps1 -PackageName 'MeteoWindows.Development' -Publisher 'CN=MeteoWindowsDevelopmentOnly' -PublisherDisplayName 'Météo Windows (développement)' -Version '0.1.4.0' -Output (Join-Path $PWD 'MeteoWindows-DEV.msix')
+      - name: Installer et lancer le paquet signé de développement
+        shell: powershell
+        run: ./windows/msix/qualify.ps1 -Package (Join-Path $PWD 'MeteoWindows-DEV.msix')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qualification-msix
+          path: |
+            msix-smoke.png
+            msix-error.txt
+            meteo-glass-test.txt
+          if-no-files-found: warn
+          retention-days: 7

@@ -30,13 +30,17 @@ internal static class Program
         var culture=CultureInfo.GetCultureInfo("fr-FR");
         CultureInfo.DefaultThreadCurrentCulture=culture;CultureInfo.DefaultThreadCurrentUICulture=culture;
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-        var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MeteoWindows");
-        if(smoke)folder=Path.Combine(Path.GetTempPath(),"MeteoWindows-smoke-"+Guid.NewGuid().ToString("N"));
+        var folder=smoke?Path.Combine(Path.GetTempPath(),"MeteoWindows-smoke-"+Guid.NewGuid().ToString("N")):PackageSupport.Folder();
         using var controller=new Controller(app,folder,smoke);
         app.Startup+=async (_,_)=>{
             try {
                 controller.Start();
-                if(smoke) {await controller.Smoke(args.Length>1?args[1]:Path.Combine(folder,"smoke.png"));app.Shutdown(0);}
+                if(smoke) {
+                    var path=args.Length>1?args[1]:Path.Combine(folder,"smoke.png");
+                    await controller.Smoke(path);
+                    if(PackageSupport.HasIdentity)File.AppendAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,"meteo-glass-test.txt"),"; MSIX identity: "+Windows.ApplicationModel.Package.Current.Id.Name);
+                    app.Shutdown(0);
+                }
             } catch(Exception e) {
                 if(smoke) {if(args.Length>2)File.WriteAllText(args[2],e.ToString());app.Shutdown(1);}
                 else {MessageBox.Show(e.Message,"Météo Windows",MessageBoxButton.OK,MessageBoxImage.Error);app.Shutdown(1);}
