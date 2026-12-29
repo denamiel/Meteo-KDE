@@ -33,7 +33,7 @@ jobs:
           rpm --import copr-key
           rpmkeys --checksig --verbose *.rpm | tee signature
           grep -Ei 'signature.*OK' signature
-          curl -fsSLo exact.rpm https://download.copr.fedorainfracloud.org/results/pdenams/Meteo-KDE/fedora-45-x86_64/11609249-meteo-kde/meteo-kde-0.1.0-0.10.rc10.fc45.noarch.rpm
+          curl -fsSLo exact.rpm https://download.copr.fedorainfracloud.org/results/pdenams/Meteo-KDE/fedora-45-x86_64/11609330-meteo-kde/meteo-kde-0.1.0-0.10.rc10.fc45.noarch.rpm
           cmp exact.rpm meteo-kde-0.1.0-0.10.rc10.fc45.noarch.rpm
           curl -fsSLo previous.rpm https://download.copr.fedorainfracloud.org/results/pdenams/Meteo-KDE/fedora-45-x86_64/11609103-meteo-kde/meteo-kde-0.1.0-0.9.rc9.fc45.noarch.rpm
           rpmkeys --checksig --verbose previous.rpm
