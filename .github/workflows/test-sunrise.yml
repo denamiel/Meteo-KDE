@@ -12,10 +12,16 @@ jobs:
     timeout-minutes: 18
     steps:
       - name: Dépendances Fedora
-        run: dnf -y install git nodejs plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth
+        run: dnf -y install git nodejs plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth cmake gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtpositioning-devel zlib-devel
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Construire le module natif de recherche et tester les données
+        run: |
+          cmake -S location -B build-location
+          cmake --build build-location -j2
+          ctest --test-dir build-location --output-on-failure
+          echo "QML_IMPORT_PATH=$GITHUB_WORKSPACE/build-location/qml" >> "$GITHUB_ENV"
       - name: Modèle et format des heures
         run: node tests/test_weather.js
       - name: Affichage réel dans des widgets étroit et normal et dans le panneau

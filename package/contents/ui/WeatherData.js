@@ -3,7 +3,7 @@
 var inFlight = ({})
 var memoryCache = ({})
 
-function coordinates(lat, lon, alt) {
+function coordinates(lat, lon, alt, autoAltitude) {
     function coord(value, limit) {
         var text = String(value).trim().replace(",", ".")
         if (!/^[+-]?\d+(?:\.\d{1,4})?$/.test(text)) return null
@@ -11,23 +11,27 @@ function coordinates(lat, lon, alt) {
         return isFinite(n) && Math.abs(n) <= limit ? n.toFixed(4) : null
     }
     var a = coord(lat, 90), b = coord(lon, 180), h = Number(alt)
-    if (a === null || b === null || !isFinite(h) || h < -400 || h > 9000) return null
-    return "lat=" + a + "&lon=" + b + "&altitude=" + Math.round(h)
+    if (a === null || b === null || (!autoAltitude && (!isFinite(h) || h < -400 || h > 9000))) return null
+    return "lat=" + a + "&lon=" + b + (autoAltitude ? "" : "&altitude=" + Math.round(h))
 }
 function number(n) { return typeof n === "number" && isFinite(n) ? n : null }
 // NOAA GML: déclinaison, équation du temps et angle horaire à 90,833°.
-// Horizon dégagé, sans modèle de relief. Les dates/heures suivent le fuseau du système.
+// Horizon dégagé, sans modèle de relief. Fuseau du lieu si connu, sinon celui du système.
+function dateParts(time,clock) {
+    if(clock) { var parts=clock(time); if(parts && parts.year!==undefined) return parts }
+    var date=new Date(time); return {year:date.getFullYear(),month:date.getMonth(),day:date.getDate(),weekday:date.getDay(),hour:date.getHours(),minute:date.getMinutes(),midnight:new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime()}
+}
 function solarAngle(value, limit) {
     var str=String(value).trim().replace(",",".")
     if(!/^[+-]?\d+(?:\.\d{1,4})?$/.test(str)) return null
     var n=Number(str)
     return isFinite(n) && Math.abs(n)<=limit ? n : null
 }
-function solarDay(time, latitude) {
-    var lat=solarAngle(latitude,90), d=new Date(time)
-    if(lat===null || !isFinite(d.getTime())) return null
-    var start=Date.UTC(d.getFullYear(),0,1), next=Date.UTC(d.getFullYear()+1,0,1)
-    var midnight=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())
+function solarDay(time, latitude, clock) {
+    var lat=solarAngle(latitude,90), d=dateParts(time,clock)
+    if(lat===null || !isFinite(d.year)) return null
+    var start=Date.UTC(d.year,0,1), next=Date.UTC(d.year+1,0,1)
+    var midnight=Date.UTC(d.year,d.month,d.day)
     var day=(midnight-start)/86400000
     var gamma=2*Math.PI*day/((next-start)/86400000)
     var dec=0.006918-0.399912*Math.cos(gamma)+0.070257*Math.sin(gamma)-0.006758*Math.cos(2*gamma)+0.000907*Math.sin(2*gamma)-0.002697*Math.cos(3*gamma)+0.001480*Math.sin(3*gamma)
@@ -39,26 +43,26 @@ function solarDay(time, latitude) {
     var eqtime=229.18*(0.000075+0.001868*Math.cos(gamma)-0.032077*Math.sin(gamma)-0.014615*Math.cos(2*gamma)-0.040849*Math.sin(2*gamma))
     return {minutes:Math.round(2*half), polar:"", half:half, eqtime:eqtime, midnight:midnight}
 }
-function daylightMinutes(time, latitude) {
-    var day=solarDay(time,latitude)
+function daylightMinutes(time, latitude,clock) {
+    var day=solarDay(time,latitude,clock)
     return day===null ? null : day.minutes
 }
 function durationLabel(m) {
     if(m===null) return "—"
     return Math.floor(m/60)+" h "+("0"+m%60).slice(-2)
 }
-function daylightLabel(time, latitude) {
-    return durationLabel(daylightMinutes(time,latitude))
+function daylightLabel(time, latitude,clock) {
+    return durationLabel(daylightMinutes(time,latitude,clock))
 }
-function sunClockLabel(ms, midnight) {
-    var d=new Date(Math.round(ms/60000)*60000)
-    var localDay=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())
+function sunClockLabel(ms, midnight,clock) {
+    var d=dateParts(Math.round(ms/60000)*60000,clock)
+    var localDay=Date.UTC(d.year,d.month,d.day)
     var offset=Math.round((localDay-midnight)/86400000)
-    return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)
+    return ("0"+d.hour).slice(-2)+":"+("0"+d.minute).slice(-2)
         +(offset ? " (J"+(offset>0?"+":"−")+Math.abs(offset)+")" : "")
 }
-function daylightWithTimes(time, latitude, longitude) {
-    var day=solarDay(time,latitude), lon=solarAngle(longitude,180)
+function daylightWithTimes(time, latitude, longitude,clock) {
+    var day=solarDay(time,latitude,clock), lon=solarAngle(longitude,180)
     if(day===null) return "—"
     var label=durationLabel(day.minutes)
     if(day.polar==="day") return label+" (jour polaire)"
@@ -69,10 +73,11 @@ function daylightWithTimes(time, latitude, longitude) {
     // horaires restent cohérents à une minute près avec le calcul NOAA.
     var rise=Math.round((day.midnight+(noon-day.half)*60000)/60000)*60000
     var set=rise+day.minutes*60000
-    return label+" (de "+sunClockLabel(rise,day.midnight)+" à "+sunClockLabel(set,day.midnight)+")"
+    return label+" (de "+sunClockLabel(rise,day.midnight,clock)+" à "+sunClockLabel(set,day.midnight,clock)+")"
 }
-function dayLabel(time) { return ["dim.","lun.","mar.","mer.","jeu.","ven.","sam."][new Date(time).getDay()] }
-function dayKey(date) { return date.getFullYear() + "/" + (date.getMonth() + 1) + "/" + date.getDate() }
+function dayLabel(time,clock) { return ["dim.","lun.","mar.","mer.","jeu.","ven.","sam."][dateParts(time,clock).weekday] }
+function hourLabel(time,clock) { var p=dateParts(time,clock); return ("0"+p.hour).slice(-2)+":"+("0"+p.minute).slice(-2) }
+function dayKey(date) { return date.year + "/" + (date.month + 1) + "/" + date.day }
 function symbol(data, periods) {
     for (var i = 0; i < periods.length; i++) {
         var p = data[periods[i]]
@@ -98,7 +103,7 @@ function windDirection(deg) {
     if (number(deg) === null) return ""
     return ["N","N-NE","NE","E-NE","E","E-SE","SE","S-SE","S","S-SO","SO","O-SO","O","O-NO","NO","N-NO"][Math.round(((deg % 360 + 360) % 360) / 22.5) % 16]
 }
-function model(payload, now) {
+function model(payload, now, clock) {
     var entries = payload && payload.properties && payload.properties.timeseries
     if (!Array.isArray(entries) || !entries.length) throw Error("Prévisions absentes")
     var units = payload.properties.meta && payload.properties.meta.units || {}
@@ -120,27 +125,27 @@ function model(payload, now) {
         pressure:number(info.air_pressure_at_sea_level), humidity:number(info.relative_humidity),
         wind:number(info.wind_speed) === null ? null : info.wind_speed * 3.6,
         direction:windDirection(info.wind_from_direction), daily:[], hourly:[]}
-    var firstDay = new Date(now), groups = ({}), order = []
+    var firstDay = dateParts(now,clock), groups = ({}), order = []
     for (i=0; i<rows.length; i++) {
-        var r=rows[i], date=new Date(r.time), key=dayKey(date)
-        if (r.time < new Date(firstDay.getFullYear(),firstDay.getMonth(),firstDay.getDate()).getTime()) continue
+        var r=rows[i], date=dateParts(r.time,clock), key=dayKey(date)
+        if (r.time < firstDay.midnight) continue
         if (!groups[key]) { groups[key]={time:r.time, high:r.temperature, low:r.temperature, symbol:"unknown", score:1e9, partial:false}; order.push(key) }
         var g=groups[key]
         g.high=Math.max(g.high,r.temperature);g.low=Math.min(g.low,r.temperature)
-        var period=r.data.next_6_hours, end=new Date(r.time+6*3600000-1)
+        var period=r.data.next_6_hours, end=dateParts(r.time+6*3600000-1,clock)
         if (period && period.details && dayKey(end)===key) {
             var high=number(period.details.air_temperature_max), low=number(period.details.air_temperature_min)
             if (high!==null) g.high=Math.max(g.high,high)
             if (low!==null) g.low=Math.min(g.low,low)
         }
-        var score=Math.abs(date.getHours()+date.getMinutes()/60-12)
+        var score=Math.abs(date.hour+date.minute/60-12)
         var dailyCode=symbol(r.data,["next_6_hours","next_12_hours","next_1_hours"])
         if (dailyCode!=="unknown" && score<g.score) { g.symbol=dailyCode;g.score=score }
     }
     for(i=0;i<Math.min(order.length,6);i++) {
         var day=groups[order[i]]
         if (order[i]===dayKey(firstDay)) {
-            day.partial=day.time>new Date(firstDay.getFullYear(),firstDay.getMonth(),firstDay.getDate()).getTime()
+            day.partial=day.time>firstDay.midnight
             if(day.symbol==="unknown") day.symbol=code
         }
         result.daily.push(day)

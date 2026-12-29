@@ -35,3 +35,11 @@ Le crédit et la licence sont accessibles depuis les paramètres du widget. Les 
 ## Tests
 
 `node tests/test_weather.js` qualifie le modèle, les coordonnées, le cache (échéances et temporisation), les valeurs, l’agrégation des prévisions et la sécurité des noms de symboles. Le chargement réel Plasma 6 fait l’objet d’un essai séparé avec prévisions fictives.
+
+### Choisir un lieu (candidat en cours de qualification)
+
+La recherche est locale : GeoNames (plus de 238 000 lieux dans le monde, CC BY 4.0), complété par le référentiel national API Géo (34 969 communes, département et code INSEE, Licence Ouverte 2.0, extraction 29/12/2026). Recherche insensible aux accents, classement des correspondances exactes puis population ; les homonymes affichent leur département ou code pays/région. Sélectionner une proposition et appliquer les réglages. La commune française utilise son centre géographique approximatif ; l'altitude peut être calculée automatiquement par MET Norway. Le fuseau du lieu est utilisé pour les prévisions et le soleil, sinon celui de l'ordinateur. Les réglages existants et l'entrée manuelle sont conservés. « Me localiser » sollicite GeoClue seulement sur demande, avec délai limité, sans suivi en arrière-plan ; le service du système peut recourir au réseau selon sa configuration. En cas d’indisponibilité/refus, utiliser la recherche locale ou les coordonnées. Précision variable ; vérifier puis appliquer. Aucune requête météo pour la nouvelle position avant application.
+
+Sources et licences : `package/contents/locations/LICENSE-GEONAMES.txt`, `LICENSE-COMMUNES.txt`.
+
+La base mondiale est livrée en huit segments binaires afin de conserver une source figée sans téléchargement lors de la construction RPM ; `tools/assemble-places.py` vérifie SHA-256 avant assemblage. Le module natif Qt 6 rend la recherche asynchrone et n’utilise pas d’API de recherche en ligne.

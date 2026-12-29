@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.LocalStorage as Storage
+import org.denamiel.meteolocation 1.0
 import "WeatherData.js" as Data
 
 Item {
@@ -7,6 +8,10 @@ Item {
     property string latitude: "45.68"
     property string longitude: "6.39"
     property int altitude: 340
+    property bool autoAltitude: false
+    property string timeZone: ""
+    LocationBackend { id: clockBackend }
+    function localParts(ms) { return clockBackend.localParts(ms,timeZone) }
     property var weather: null
     property bool busy: false
     property string message: "Chargement…"
@@ -47,7 +52,7 @@ Item {
     function apply(entry, now) {
         if (!entry || !entry.body) { weather=null; updated=0; return false }
         try {
-            weather=Data.model(JSON.parse(entry.body),now)
+            weather=Data.model(JSON.parse(entry.body),now,provider.timeZone?provider.localParts:null)
             updated=entry.updated; validUntil=entry.expires; stale=now>=entry.expires
             return true
         } catch(e) { weather=null; updated=0; return false }
@@ -64,9 +69,11 @@ Item {
     onLatitudeChanged: locationChanged()
     onLongitudeChanged: locationChanged()
     onAltitudeChanged: locationChanged()
+    onAutoAltitudeChanged: locationChanged()
+    onTimeZoneChanged: locationChanged()
     function refresh() {
-        if (demo) { if(demoPayload) { weather=Data.model(demoPayload,Date.now());updated=Date.now();stale=false;message="" }; return }
-        var key=Data.coordinates(latitude,longitude,altitude)
+        if (demo) { if(demoPayload) { weather=Data.model(demoPayload,Date.now(),provider.timeZone?provider.localParts:null);updated=Date.now();stale=false;message="" }; return }
+        var key=Data.coordinates(latitude,longitude,altitude,autoAltitude)
         if(!key) { weather=null; message="Coordonnées invalides";return }
         if(busy) return
         var now=Date.now(), entry=get(key)
@@ -89,7 +96,7 @@ Item {
                 try {
                     var body=xhr.responseText
                     if(body.length>1000000) throw Error("Réponse trop grande")
-                    var parsed=Data.model(JSON.parse(body),at)
+                    var parsed=Data.model(JSON.parse(body),at,provider.timeZone?provider.localParts:null)
                     var e={body:body,expires:Data.expiry(xhr.getResponseHeader("Expires"),at),modified:xhr.getResponseHeader("Last-Modified")||"",updated:at,retry:0}
                     put(key,e);weather=parsed;updated=at;validUntil=e.expires;stale=false;message="";return
                 } catch(err) { status=0 }
