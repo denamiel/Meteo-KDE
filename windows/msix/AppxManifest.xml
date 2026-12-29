@@ -7,18 +7,18 @@
   <!-- Development values are replaced by the exact Partner Center identity for Store builds. -->
   <Identity Name="MeteoWindows.Development" Publisher="CN=MeteoWindowsDevelopmentOnly" Version="0.1.4.0" ProcessorArchitecture="x64"/>
   <Properties>
-    <DisplayName>Météo Windows</DisplayName>
-    <PublisherDisplayName>Météo Windows (développement)</PublisherDisplayName>
+    <DisplayName>Mirivue Météo</DisplayName>
+    <PublisherDisplayName>Mirivue Météo (développement)</PublisherDisplayName>
     <Logo>StoreAssets\StoreLogo.png</Logo>
   </Properties>
   <Resources><Resource Language="fr-FR"/></Resources>
   <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
   <Applications>
     <Application Id="MeteoWindows" Executable="MeteoWindows.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Météo Windows" Description="Prévisions météorologiques et durée du jour pour ton bureau" BackgroundColor="#203547" Square150x150Logo="StoreAssets\Square150x150Logo.png" Square44x44Logo="StoreAssets\Square44x44Logo.png"/>
+      <uap:VisualElements DisplayName="Mirivue Météo" Description="Prévisions météorologiques et durée du jour pour ton bureau" BackgroundColor="#203547" Square150x150Logo="StoreAssets\Square150x150Logo.png" Square44x44Logo="StoreAssets\Square44x44Logo.png"/>
       <Extensions>
         <desktop:Extension Category="windows.startupTask" Executable="MeteoWindows.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="MeteoWindowsStartup" Enabled="false" DisplayName="Météo Windows"/>
+          <desktop:StartupTask TaskId="MeteoWindowsStartup" Enabled="false" DisplayName="Mirivue Météo"/>
         </desktop:Extension>
       </Extensions>
     </Application>

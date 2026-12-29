@@ -46,8 +46,12 @@ public static class ActivateMeteo {
     $processId=[ActivateMeteo]::Run($installed.PackageFamilyName+'!MeteoWindows',$args)
     $p=[System.Diagnostics.Process]::GetProcessById($processId)
     if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Délai du test MSIX' }
-    if (Test-Path $log) { Get-Content $log }
-    if ($p.ExitCode -ne 0 -or !(Test-Path $png)) { throw 'Échec lancement paquet MSIX' }
+    if (Test-Path $log) { Get-Content $log; throw 'App reported smoke failure' }
+    # ActivationManager launches a non-child process. Its exit code may be unavailable to PowerShell;
+    # the fresh PNG plus end-of-smoke package identity below are required irrespective of exit code.
+    $exitCode=$null; try { $exitCode=$p.ExitCode } catch { Write-Host 'Exit code unavailable for activated process' }
+    Write-Host "Activated process exited; exit code: $exitCode"
+    if (($null -ne $exitCode -and $exitCode -ne 0) -or !(Test-Path $png)) { throw 'MSIX launch failed' }
     $report=Get-Content (Join-Path $PWD 'meteo-glass-test.txt') -Raw
     if ($report -notmatch 'MSIX identity: MeteoWindows.Development') { throw 'Identité du processus non confirmée' }
     Write-Host $report

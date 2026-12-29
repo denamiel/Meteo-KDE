@@ -1,6 +1,6 @@
-# Politique de confidentialité — Météo Windows
+# Politique de confidentialité — Mirivue Météo
 
-Météo Windows est un widget de bureau libre (licence MIT). Il ne demande ni compte dans l'application, ni géolocalisation automatique. Il ne contient pas de publicité, de télémétrie ou de suivi d'utilisation.
+Mirivue Météo est un widget de bureau libre (licence MIT). Il ne demande ni compte dans l'application, ni géolocalisation automatique. Il ne contient pas de publicité, de télémétrie ou de suivi d'utilisation.
 
 Pour obtenir les prévisions, l'application envoie au service météorologique MET Norway, par HTTPS, uniquement les coordonnées géographiques (latitude, longitude, altitude) configurées, ainsi que les métadonnées techniques d'une requête HTTP (dont l'adresse IP et l'identifiant de l'application). Le service traite ces informations selon sa [politique de confidentialité](https://www.met.no/en/About-us/privacy). Le nom du lieu choisi n'est pas transmis. Les prévisions sont mises en cache localement pour limiter les requêtes.
 

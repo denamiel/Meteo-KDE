@@ -26,7 +26,7 @@ internal static class Program
     {
         bool smoke=args.Length>0&&args[0]=="--smoke";
         using var mutex=new Mutex(true,smoke?"Local\\MeteoWindows.Smoke":"Local\\MeteoWindows",out bool unique);
-        if(!unique){if(!smoke)MessageBox.Show("Météo Windows est déjà ouverte. Retrouve-la dans la zone de notification.","Météo Windows");return 0;}
+        if(!unique){if(!smoke)MessageBox.Show("Mirivue Météo est déjà ouverte. Retrouve-la dans la zone de notification.","Mirivue Météo");return 0;}
         var culture=CultureInfo.GetCultureInfo("fr-FR");
         CultureInfo.DefaultThreadCurrentCulture=culture;CultureInfo.DefaultThreadCurrentUICulture=culture;
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
@@ -43,7 +43,7 @@ internal static class Program
                 }
             } catch(Exception e) {
                 if(smoke) {if(args.Length>2)File.WriteAllText(args[2],e.ToString());app.Shutdown(1);}
-                else {MessageBox.Show(e.Message,"Météo Windows",MessageBoxButton.OK,MessageBoxImage.Error);app.Shutdown(1);}
+                else {MessageBox.Show(e.Message,"Mirivue Météo",MessageBoxButton.OK,MessageBoxImage.Error);app.Shutdown(1);}
             }
         };
         return app.Run();
@@ -64,7 +64,7 @@ internal sealed class Controller:IDisposable
         CreateCard();
         if(demo)return;
         var icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-        tray=new Forms.NotifyIcon{Text="Météo Windows",Icon=icon??System.Drawing.SystemIcons.Application,Visible=true};
+        tray=new Forms.NotifyIcon{Text="Mirivue Météo",Icon=icon??System.Drawing.SystemIcons.Application,Visible=true};
         var menu=new Forms.ContextMenuStrip();
         menu.Items.Add("Afficher",null,(_,_)=>app.Dispatcher.Invoke(Show));
         menu.Items.Add("Configurer…",null,(_,_)=>app.Dispatcher.Invoke(Configure));
@@ -164,7 +164,7 @@ internal sealed class Card:Window
     Brush Accent=>highContrast?SystemColors.HighlightBrush:Brush("#FF35A4D3");
     public Card(Preferences prefs,Action show,Action configure,Action quit,Action refresh,Action<bool> toggle,bool demo=false) {
         this.demo=demo;p=prefs;this.configure=configure;this.refresh=refresh;this.toggle=toggle;requestedGlass=p.Background==2;
-        Title="Météo Windows";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;ShowActivated=false;
+        Title="Mirivue Météo";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;ShowActivated=false;
         AllowsTransparency=p.Background!=0 && !highContrast;
         Background=Brushes.Transparent;SizeToContent=SizeToContent.Height;Width=p.Width;MinWidth=400;MaxWidth=850;Topmost=p.Topmost;
         FontFamily=new FontFamily("Segoe UI");FontSize=17;
@@ -314,7 +314,7 @@ internal sealed class SettingsWindow:Window
     internal TextBlock BlurLabel{get;}
     internal Slider BlurSlider{get;}
     public SettingsWindow(Preferences p){
-        Title="Configurer Météo Windows";Width=495;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
+        Title="Configurer Mirivue Météo";Width=495;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
         var root=new StackPanel{Margin=new Thickness(16),Orientation=Orientation.Vertical};Content=root;
         TextBox Input(string title,string value){root.Children.Add(new TextBlock{Text=title,Margin=new Thickness(0,4,0,2)});var input=new TextBox{Text=value,Padding=new Thickness(5)};root.Children.Add(input);return input;}
         CheckBox Check(string label,bool value){var c=new CheckBox{Content=label,IsChecked=value,Margin=new Thickness(0,4,0,2)};root.Children.Add(c);return c;}

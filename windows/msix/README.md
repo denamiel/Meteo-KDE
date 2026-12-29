@@ -1,4 +1,4 @@
-# Préparation Microsoft Store — Météo Windows
+# Préparation Microsoft Store — Mirivue Météo
 
 Le format MSIX garde la fenêtre WPF et son moteur ; aucune installation ni modification de la version portable. La variante Store cible Windows 11 x64 et requiert seulement le réseau pour MET Norway et l'exécution bureau normale (capacité `runFullTrust`, sans élévation). Le démarrage natif est déclaré désactivé : l'utilisateur choisit de l'activer dans Paramètres > Applications > Démarrage après installation.
 

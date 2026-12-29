@@ -10,6 +10,8 @@
     <AssemblyName>MeteoWindows</AssemblyName>
     <RootNamespace>MeteoWindows</RootNamespace>
     <Version>0.1.4</Version>
+    <Product>Mirivue Météo</Product>
+    <Description>Widget météo pour Windows 11</Description>
     <ApplicationIcon>Assets/meteo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PublishSingleFile>true</PublishSingleFile>
