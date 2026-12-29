@@ -15,27 +15,61 @@ function coordinates(lat, lon, alt) {
     return "lat=" + a + "&lon=" + b + "&altitude=" + Math.round(h)
 }
 function number(n) { return typeof n === "number" && isFinite(n) ? n : null }
-// Approximation de la déclinaison solaire et angle horaire à 90,833° (NOAA GML).
-// Durée théorique entre lever et coucher, horizon dégagé ; aucun modèle de relief.
-function daylightMinutes(time, latitude) {
-    var str=String(latitude).trim().replace(",",".")
+// NOAA GML: déclinaison, équation du temps et angle horaire à 90,833°.
+// Horizon dégagé, sans modèle de relief. Les dates/heures suivent le fuseau du système.
+function solarAngle(value, limit) {
+    var str=String(value).trim().replace(",",".")
     if(!/^[+-]?\d+(?:\.\d{1,4})?$/.test(str)) return null
-    var lat=Number(str), d=new Date(time)
-    if(!isFinite(lat) || Math.abs(lat)>90 || !isFinite(d.getTime())) return null
+    var n=Number(str)
+    return isFinite(n) && Math.abs(n)<=limit ? n : null
+}
+function solarDay(time, latitude) {
+    var lat=solarAngle(latitude,90), d=new Date(time)
+    if(lat===null || !isFinite(d.getTime())) return null
     var start=Date.UTC(d.getFullYear(),0,1), next=Date.UTC(d.getFullYear()+1,0,1)
-    var day=(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-start)/86400000
+    var midnight=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())
+    var day=(midnight-start)/86400000
     var gamma=2*Math.PI*day/((next-start)/86400000)
     var dec=0.006918-0.399912*Math.cos(gamma)+0.070257*Math.sin(gamma)-0.006758*Math.cos(2*gamma)+0.000907*Math.sin(2*gamma)-0.002697*Math.cos(3*gamma)+0.001480*Math.sin(3*gamma)
     var phi=lat*Math.PI/180
     var x=(Math.cos(90.833*Math.PI/180)-Math.sin(phi)*Math.sin(dec))/(Math.cos(phi)*Math.cos(dec))
-    if(x>=1) return 0
-    if(x<=-1) return 1440
-    return Math.max(0,Math.min(1440,Math.round(1440*Math.acos(x)/Math.PI)))
+    if(x>=1) return {minutes:0, polar:"night"}
+    if(x<=-1) return {minutes:1440, polar:"day"}
+    var half=720*Math.acos(x)/Math.PI
+    var eqtime=229.18*(0.000075+0.001868*Math.cos(gamma)-0.032077*Math.sin(gamma)-0.014615*Math.cos(2*gamma)-0.040849*Math.sin(2*gamma))
+    return {minutes:Math.round(2*half), polar:"", half:half, eqtime:eqtime, midnight:midnight}
 }
-function daylightLabel(time, latitude) {
-    var m=daylightMinutes(time,latitude)
+function daylightMinutes(time, latitude) {
+    var day=solarDay(time,latitude)
+    return day===null ? null : day.minutes
+}
+function durationLabel(m) {
     if(m===null) return "—"
     return Math.floor(m/60)+" h "+("0"+m%60).slice(-2)
+}
+function daylightLabel(time, latitude) {
+    return durationLabel(daylightMinutes(time,latitude))
+}
+function sunClockLabel(ms, midnight) {
+    var d=new Date(Math.round(ms/60000)*60000)
+    var localDay=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())
+    var offset=Math.round((localDay-midnight)/86400000)
+    return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)
+        +(offset ? " (J"+(offset>0?"+":"−")+Math.abs(offset)+")" : "")
+}
+function daylightWithTimes(time, latitude, longitude) {
+    var day=solarDay(time,latitude), lon=solarAngle(longitude,180)
+    if(day===null) return "—"
+    var label=durationLabel(day.minutes)
+    if(day.polar==="day") return label+" (jour polaire)"
+    if(day.polar==="night") return label+" (nuit polaire)"
+    if(lon===null) return label
+    var noon=720-4*lon-day.eqtime
+    // Arrondir l’intervalle à la minute comme la durée affichée. Les deux
+    // horaires restent cohérents à une minute près avec le calcul NOAA.
+    var rise=Math.round((day.midnight+(noon-day.half)*60000)/60000)*60000
+    var set=rise+day.minutes*60000
+    return label+" (de "+sunClockLabel(rise,day.midnight)+" à "+sunClockLabel(set,day.midnight)+")"
 }
 function dayLabel(time) { return ["dim.","lun.","mar.","mer.","jeu.","ven.","sam."][new Date(time).getDay()] }
 function dayKey(date) { return date.getFullYear() + "/" + (date.getMonth() + 1) + "/" + date.getDate() }

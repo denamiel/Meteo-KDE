@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME=generic QT_NO_XDG_DESKTOP_PORTAL=1 QT_FORCE_STDERR_LOGGING=1
+export XDG_CURRENT_DESKTOP=KDE TZ=Europe/Paris
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp -a package "$work/widget"
+sed -i 's/<entry name="demoMode" type="Bool"><default>false/<entry name="demoMode" type="Bool"><default>true/' "$work/widget/contents/config/main.xml"
+for entry in 'planar 350x480' 'planar 600x480' 'horizontal 600x480'; do
+    read -r form size <<< "$entry"
+    export XDG_RUNTIME_DIR="$work/runtime-$form-$size" XDG_CONFIG_HOME="$work/config-$form-$size" XDG_CACHE_HOME="$work/cache-$form-$size" XDG_DATA_HOME="$work/data-$form-$size"
+    mkdir -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
+    install -Dpm 0644 data/meteo-kde.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/meteo-kde.svg"
+    log="$work/$form-$size.log"
+    set +e
+    timeout --kill-after=5s 18s xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- plasmoidviewer -a "$work/widget" -l floating -f "$form" -s "$size" > "$log" 2>&1
+    rc=$?
+    set -e
+    cat "$log"
+    test "$rc" = 124 -o "$rc" = 0
+    grep -E 'METEO_KDE_SMOKE sunrise sunset [0-9]+ h [0-9]{2} \(de [0-9]{2}:[0-9]{2} à [0-9]{2}:[0-9]{2}\)' "$log"
+    grep -F 'METEO_KDE_SMOKE hourly 6' "$log"
+    sed '/org\.kde\.desktopcontainment\/contents\/ui\/main\.qml:63: TypeError: Property .isScreenUiReady. of object Plasma::Corona.*is not a function/d' "$log" > "$log.checked"
+    if grep -E 'Error loading QML file|Invalid property assignment|is not a type|Cannot assign|ReferenceError|TypeError|Binding loop|METEO_KDE_SMOKE sunrise sunset échoué' "$log.checked"; then exit 1; fi
+done

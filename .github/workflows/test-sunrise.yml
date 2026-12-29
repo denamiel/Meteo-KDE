@@ -1,0 +1,24 @@
+name: Météo KDE — horaires du soleil dans Plasma
+on:
+  push:
+    branches: [codex/horaires-soleil]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  viewer:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    timeout-minutes: 18
+    steps:
+      - name: Dépendances Fedora
+        run: dnf -y install git nodejs plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Modèle et format des heures
+        run: node tests/test_weather.js
+      - name: Affichage réel dans des widgets étroit et normal et dans le panneau
+        run: bash tests/test_sunrise_viewer.sh
+      - name: Régression du verre dépoli et du mode logiciel
+        run: bash tests/test_plasma_viewer_glass.sh

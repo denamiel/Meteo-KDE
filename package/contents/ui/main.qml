@@ -87,6 +87,9 @@ PlasmoidItem {
                     }
                     object.destroy()
                 } else console.error("METEO_KDE_SMOKE configuration impossible")
+                if(fullRepresentationItem && /^\d+ h \d{2} \(de \d{2}:\d{2} à \d{2}:\d{2}\)$/.test(fullRepresentationItem.solarLabel) && fullRepresentationItem.solarFits)
+                    console.info("METEO_KDE_SMOKE sunrise sunset",fullRepresentationItem.solarLabel)
+                else console.error("METEO_KDE_SMOKE sunrise sunset échoué")
                 provider.put("qa",{body:JSON.stringify(provider.demoPayload),expires:Date.now()+3600000,modified:"",updated:Date.now(),retry:0})
                 if(provider.get("qa").body) console.info("METEO_KDE_SMOKE cache")
                 root.hourly=true;phase=1
@@ -118,9 +121,12 @@ PlasmoidItem {
         property string iconName
         property string title
         property string value
+        property bool wrapValue: false
+        readonly property bool valueFits: !titleLabel.truncated && !valueLabel.truncated && valueLabel.contentWidth <= valueLabel.width + 1 && valueLabel.contentHeight <= valueLabel.height + 1
         Layout.fillWidth:true
         spacing:Kirigami.Units.largeSpacing
         Image {
+            id: detailIcon
             source: Qt.resolvedUrl("../icons/details/"+detailRow.iconName+".svg")
             fillMode: Image.PreserveAspectFit
             Layout.preferredWidth:Kirigami.Units.iconSizes.smallMedium
@@ -128,12 +134,21 @@ PlasmoidItem {
             onStatusChanged: if(provider.demo && status===Image.Ready) console.info("METEO_KDE_SMOKE detail",detailRow.iconName)
             Component.onCompleted: if(provider.demo && status===Image.Ready) console.info("METEO_KDE_SMOKE detail",detailRow.iconName)
         }
-        PC.Label { text:title; Layout.fillWidth:true;elide:Text.ElideRight }
-        PC.Label { text:value;horizontalAlignment:Text.AlignRight }
+        PC.Label { id: titleLabel; text:title; Layout.fillWidth:true;elide:Text.ElideRight }
+        PC.Label {
+            id: valueLabel
+            text:value
+            horizontalAlignment:Text.AlignRight
+            wrapMode:detailRow.wrapValue ? Text.Wrap : Text.NoWrap
+            Layout.maximumWidth:detailRow.wrapValue ? Math.max(1,detailRow.width-detailIcon.width-2*detailRow.spacing-titleLabel.implicitWidth) : implicitWidth
+            Layout.minimumWidth:detailRow.wrapValue ? 0 : implicitWidth
+        }
     }
     fullRepresentation: Item {
         id: cardWrapper
         readonly property bool glassReady: glass.ready
+        readonly property string solarLabel: daylightRow.value
+        readonly property bool solarFits: daylightRow.valueFits
         readonly property int padding: glassReady ? Kirigami.Units.largeSpacing : 0
         Layout.minimumWidth: Kirigami.Units.gridUnit*18+2*padding
         Layout.preferredWidth: Kirigami.Units.gridUnit*25+2*padding
@@ -189,7 +204,15 @@ PlasmoidItem {
             DetailRow { iconName:"humidity"; title:"Humidité"; value:root.forecast && root.forecast.humidity!==null?root.number(root.forecast.humidity,0)+" %":"—" }
             DetailRow { iconName:"wind"; title:"Vitesse du vent"; value:root.forecast && root.forecast.wind!==null?root.number(root.forecast.wind,root.digits)+" km/h"+(root.forecast.direction?" ("+root.forecast.direction+")":""):"—" }
         }
-        DetailRow { visible:Plasmoid.configuration.showDaylight; iconName:"daylight"; title:"Durée du jour"; value:Data.daylightLabel(root.dayClock,Plasmoid.configuration.latitude) }
+        DetailRow {
+            id: daylightRow
+            visible:Plasmoid.configuration.showDaylight
+            iconName:"daylight"; title:"Durée du jour"; wrapValue:true
+            value:Data.daylightWithTimes(root.dayClock,Plasmoid.configuration.latitude,Plasmoid.configuration.longitude)
+            HoverHandler { id: sunHover }
+            QQC2.ToolTip.visible:sunHover.hovered
+            QQC2.ToolTip.text:"Lever et coucher théoriques du soleil, dans le fuseau horaire de l’ordinateur, sans tenir compte du relief."
+        }
         ColumnLayout {
             visible:Plasmoid.configuration.showForecast
             Layout.fillWidth:true;spacing:Kirigami.Units.smallSpacing

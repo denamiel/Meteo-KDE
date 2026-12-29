@@ -53,13 +53,14 @@ for form in planar horizontal; do
     grep -F 'METEO_KDE_SMOKE hourly 6' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE decimals' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE daylight' "widget-$form.log"
+    grep -E 'METEO_KDE_SMOKE sunrise sunset [0-9]+ h [0-9]{2} \(de [0-9]{2}:[0-9]{2} à [0-9]{2}:[0-9]{2}\)' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE blur percentage' "widget-$form.log"
     for icon in pressure humidity wind daylight; do
         grep -F "METEO_KDE_SMOKE detail $icon" "widget-$form.log"
     done
     # Known plasmoidviewer Corona incompatibility in the distribution desktop containment, not in this applet.
     sed '/org\.kde\.desktopcontainment\/contents\/ui\/main\.qml:63: TypeError: Property .isScreenUiReady. of object Plasma::Corona.*is not a function/d' "widget-$form.log" > "widget-$form.checked.log"
-    if grep -E 'error when loading applet|Error loading QML file|Invalid property assignment|is not a type|Cannot assign|ReferenceError|TypeError|module .* is not installed|Binding loop|METEO_KDE_SMOKE configuration (impossible|échouée)' "widget-$form.checked.log"; then exit 1; fi
+    if grep -E 'error when loading applet|Error loading QML file|Invalid property assignment|is not a type|Cannot assign|ReferenceError|TypeError|module .* is not installed|Binding loop|METEO_KDE_SMOKE configuration (impossible|échouée)|METEO_KDE_SMOKE sunrise sunset échoué' "widget-$form.checked.log"; then exit 1; fi
 done
 %files
 %license LICENSE LICENSE-MET-Norway

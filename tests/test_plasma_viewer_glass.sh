@@ -30,6 +30,7 @@ for render in opengl software; do
   test "$status" = 124 -o "$status" = 0
   grep -F 'METEO_KDE_QA wallpaper assigned' "$work/$render.log"
   for marker in 'view' 'configuration' 'model 6 6' 'cache' 'hourly 6' 'decimals' 'daylight'; do grep -F "METEO_KDE_SMOKE $marker" "$work/$render.log"; done
+  grep -E 'METEO_KDE_SMOKE sunrise sunset [0-9]+ h [0-9]{2} \(de [0-9]{2}:[0-9]{2} à [0-9]{2}:[0-9]{2}\)' "$work/$render.log"
   # The upstream desktop containment calls a ShellCorona method that ViewerCorona does not provide.
   # Exclude only the precisely observed warning of the copied test containment.
   sed '/org\.denamiel\.meteo\.qacontainment\/contents\/ui\/main\.qml:81: TypeError: Property .isScreenUiReady. of object Plasma::Corona.*is not a function/d' "$work/$render.log" > "$work/$render.checked.log"
