@@ -1,7 +1,7 @@
-%global commit 4a250c15398e4c2e90fed3213a2427235372fae0
+%global commit d6e34c64660d9fb1e39cd1d5cb78efee500ab5cc
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.8.rc8%{?dist}
+Release:        0.9.rc9%{?dist}
 Summary:        Plasmoid météo autonome pour KDE Plasma 6
 License:        MIT
 URL:            https://github.com/denamiel/Meteo-KDE
@@ -68,6 +68,8 @@ done
 %{_datadir}/plasma/plasmoids/org.denamiel.meteo/
 %{_datadir}/icons/hicolor/scalable/apps/meteo-kde.svg
 %changelog
+* Tue Dec 29 2026 Meteo KDE contributors - 0.1.0-0.9.rc9
+- Heures locales de lever et de coucher du soleil après la durée du jour courant.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.8.rc8
 - Affichage du pourcentage du flou au fil du réglage.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.7.rc7
