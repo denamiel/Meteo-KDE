@@ -48,6 +48,8 @@ PlasmoidItem {
         latitude:Plasmoid.configuration.latitude
         longitude:Plasmoid.configuration.longitude
         altitude:Plasmoid.configuration.altitude
+        autoAltitude:Plasmoid.configuration.autoAltitude
+        timeZone:Plasmoid.configuration.timeZone
         demo:Plasmoid.configuration.demoMode
         demoPayload:demo ? Data.fixture(Date.now()) : null
         onWeatherChanged: if(demo && weather) {
@@ -59,7 +61,7 @@ PlasmoidItem {
     onExpandedChanged: if(root.expanded && !provider.demo) provider.refresh()
     Component { id: settingsPage; ConfigGeneral {} }
     Timer {
-        id:qaTimer; interval:500; repeat:true; property int phase:0
+        id:qaTimer; interval:500; repeat:true; property int phase:0; property var qaSettings:null; property int attempts:0
         onTriggered: {
             if(phase===0) {
                 var object=settingsPage.createObject(root,{visible:false})
@@ -85,7 +87,7 @@ PlasmoidItem {
                         Plasmoid.configuration.showDecimals=true
                         if(rounded==="9°" && root.degree(8.7)==="8,7°") console.info("METEO_KDE_SMOKE decimals")
                     }
-                    object.destroy()
+                    qaSettings=object; object.searchPlace("Albertville 73")
                 } else console.error("METEO_KDE_SMOKE configuration impossible")
                 if(fullRepresentationItem && /^\d+ h \d{2} \(de \d{2}:\d{2} à \d{2}:\d{2}\)$/.test(fullRepresentationItem.solarLabel) && fullRepresentationItem.solarFits)
                     console.info("METEO_KDE_SMOKE sunrise sunset",fullRepresentationItem.solarLabel)
@@ -93,6 +95,19 @@ PlasmoidItem {
                 provider.put("qa",{body:JSON.stringify(provider.demoPayload),expires:Date.now()+3600000,modified:"",updated:Date.now(),retry:0})
                 if(provider.get("qa").body) console.info("METEO_KDE_SMOKE cache")
                 root.hourly=true;phase=1
+            } else if(phase===1) {
+                if(qaSettings && !qaSettings.locationSearching && qaSettings.locationResults.length>0) {
+                    var found=qaSettings.locationResults[0]
+                    qaSettings.selectPlace(found)
+                    if(found.label.indexOf("Savoie (73)")>=0 && qaSettings.cfg_place==="Albertville" && qaSettings.cfg_timeZone==="Europe/Paris" && qaSettings.cfg_autoAltitude && +qaSettings.cfg_latitude>45 && +qaSettings.cfg_longitude>6)
+                        console.info("METEO_KDE_SMOKE location search and selection")
+                    else console.error("METEO_KDE_SMOKE location search échoué")
+                    qaSettings.destroy();qaSettings=null;phase=2
+                } else if(++attempts>25) {
+                    console.error("METEO_KDE_SMOKE location search échoué")
+                    if(qaSettings) qaSettings.destroy()
+                    qaSettings=null;phase=2
+                }
             } else { console.info("METEO_KDE_SMOKE hourly",root.forecast.hourly.length);stop() }
         }
     }
@@ -208,10 +223,10 @@ PlasmoidItem {
             id: daylightRow
             visible:Plasmoid.configuration.showDaylight
             iconName:"daylight"; title:"Durée du jour"; wrapValue:true
-            value:Data.daylightWithTimes(root.dayClock,Plasmoid.configuration.latitude,Plasmoid.configuration.longitude)
+            value:Data.daylightWithTimes(root.dayClock,Plasmoid.configuration.latitude,Plasmoid.configuration.longitude,provider.timeZone?provider.localParts:null)
             HoverHandler { id: sunHover }
             QQC2.ToolTip.visible:sunHover.hovered
-            QQC2.ToolTip.text:"Lever et coucher théoriques du soleil, dans le fuseau horaire de l’ordinateur, sans tenir compte du relief."
+            QQC2.ToolTip.text:"Lever et coucher théoriques du soleil, dans le fuseau du lieu choisi s’il est connu, sinon celui de l’ordinateur, sans tenir compte du relief."
         }
         ColumnLayout {
             visible:Plasmoid.configuration.showForecast
@@ -232,11 +247,11 @@ PlasmoidItem {
                         HoverHandler { id: dayHover }
                         QQC2.ToolTip.visible: dayHover.hovered && !root.hourly && !!modelData.partial
                         QQC2.ToolTip.text: "Aujourd’hui, les températures minimale et maximale portent uniquement sur les heures restant à venir."
-                        PC.Label { text:(root.hourly?Qt.formatDateTime(new Date(modelData.time),"hh:mm"):Data.dayLabel(modelData.time));Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;font.pointSize:Kirigami.Theme.smallFont.pointSize }
+                        PC.Label { text:(root.hourly?Data.hourLabel(modelData.time,provider.timeZone?provider.localParts:null):Data.dayLabel(modelData.time,provider.timeZone?provider.localParts:null));Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;font.pointSize:Kirigami.Theme.smallFont.pointSize }
                         WeatherIcon { extent:Kirigami.Units.iconSizes.medium;symbol:modelData.symbol;Layout.alignment:Qt.AlignHCenter }
                         PC.Label { text:root.degree(root.hourly?modelData.temperature:modelData.high);Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter }
                         PC.Label { visible:!root.hourly;text:root.degree(modelData.low);opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter }
-                        PC.Label { visible:!root.hourly && Plasmoid.configuration.showDaylight; text:Data.daylightLabel(modelData.time,Plasmoid.configuration.latitude); font.pointSize:Kirigami.Theme.smallFont.pointSize; opacity:.8; Layout.fillWidth:true; horizontalAlignment:Text.AlignHCenter }
+                        PC.Label { visible:!root.hourly && Plasmoid.configuration.showDaylight; text:Data.daylightLabel(modelData.time,Plasmoid.configuration.latitude,provider.timeZone?provider.localParts:null); font.pointSize:Kirigami.Theme.smallFont.pointSize; opacity:.8; Layout.fillWidth:true; horizontalAlignment:Text.AlignHCenter }
                     }
                 }
             }

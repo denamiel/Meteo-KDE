@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Mirivue Météo
+Comment=Localisation ponctuelle du plasmoïde météo
+Exec=plasmawindowed org.denamiel.meteo
+Icon=meteo-kde
+NoDisplay=true
+Terminal=false

@@ -1,0 +1,54 @@
+name: Mirivue Météo — recherche et localisation (sans publication)
+on:
+  push:
+    branches: [codex/localisation-kde]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  fedora45:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    timeout-minutes: 25
+    steps:
+      - name: Dépendances Fedora
+        run: dnf -y install git rpm-build cmake gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtpositioning-devel 'pkgconfig(zlib)' nodejs plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth desktop-file-utils
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Contrôler et empaqueter le candidat exact
+        shell: bash
+        run: |
+          set -euxo pipefail
+          base=cddfdbb53cba2eee8b24bd152663909f66f865e6
+          work=$(mktemp -d)
+          mkdir -p "$work"/{SOURCES,BUILD,BUILDROOT,RPMS,SRPMS}
+          git -c safe.directory="$GITHUB_WORKSPACE" archive --format=tar.gz --prefix="Meteo-KDE-$base/" "$base" > "$work/old.tar.gz"
+          # The RC10 spec pins the previously qualified RC10 source.
+          oldsource=$(git -c safe.directory="$GITHUB_WORKSPACE" show "$base:meteo-kde.spec" | awk '/^%global commit / {print $3}')
+          git -c safe.directory="$GITHUB_WORKSPACE" archive --format=tar.gz --prefix="Meteo-KDE-$oldsource/" "$oldsource" > "$work/SOURCES/Meteo-KDE-$oldsource.tar.gz"
+          git -c safe.directory="$GITHUB_WORKSPACE" show "$base:meteo-kde.spec" > "$work/old.spec"
+          rpmbuild -bb --define "_topdir $work" "$work/old.spec"
+          old="$work/RPMS/noarch/meteo-kde-0.1.0-0.10.rc10.fc45.noarch.rpm"
+          test -s "$old"
+          dnf -y install "$old"
+          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' meteo-kde)" = '0.1.0-0.10.rc10.fc45.noarch'
+          # Qualify the exact release spec and its pinned source; reject unrelated source changes.
+          source=$(awk '/^%global commit / {print $3}' meteo-kde.spec)
+          test "$source" = 'dc1fb12f50a6440308054b40be546dcace4410ac'
+          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code "$source" HEAD -- . ':!meteo-kde.spec' ':!.github/workflows/qualification-location.yml'
+          git -c safe.directory="$GITHUB_WORKSPACE" archive --format=tar.gz --prefix="Meteo-KDE-$source/" "$source" > "$work/SOURCES/Meteo-KDE-$source.tar.gz"
+          cp meteo-kde.spec "$work/candidate.spec"
+          rpmbuild -bb --define "_topdir $work" "$work/candidate.spec"
+          candidate="$work/RPMS/x86_64/meteo-kde-0.1.0-0.11.rc11.fc45.x86_64.rpm"
+          test -s "$candidate"
+          dnf -y upgrade "$candidate"
+          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' meteo-kde)" = '0.1.0-0.11.rc11.fc45.x86_64'
+          rpm -V meteo-kde
+          desktop-file-validate /usr/share/applications/org.denamiel.meteo-location.desktop
+          echo "Migration noarch vers x86_64, paquet et plugin natif vérifiés."
+      - name: Régression des affichages Plasma avec module installé
+        run: |
+          bash tests/test_sunrise_viewer.sh
+          bash tests/test_plasma_viewer_glass.sh

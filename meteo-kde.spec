@@ -1,12 +1,18 @@
-%global commit 570f162e29f7421cd15f92670a10cedb926a15e7
+%global commit dc1fb12f50a6440308054b40be546dcace4410ac
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.10.rc10%{?dist}
+Release:        0.11.rc11%{?dist}
 Summary:        Mirivue Météo - plasmoïde météo autonome pour KDE Plasma 6
-License:        MIT
+License:        MIT AND CC-BY-4.0 AND etalab-2.0
 URL:            https://github.com/denamiel/Meteo-KDE
 Source0:        %{url}/archive/%{commit}.tar.gz#/Meteo-KDE-%{commit}.tar.gz
-BuildArch:      noarch
+BuildRequires:  python3
+BuildRequires:  cmake
+BuildRequires:  gcc-c++
+BuildRequires:  qt6-qtbase-devel
+BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  qt6-qtpositioning-devel
+BuildRequires:  pkgconfig(zlib)
 BuildRequires:  nodejs
 BuildRequires:  plasma-sdk
 BuildRequires:  plasma-desktop
@@ -17,17 +23,27 @@ Requires:       plasma-workspace >= 6
 Requires:       qt6-qtdeclarative
 Requires:       kf6-kirigami
 Requires:       hicolor-icon-theme
+Requires:       qt6-qtpositioning
+Recommends:     geoclue2
 %description
 Plasmoïde natif Plasma 6 avec prévisions MET Norway et cache local.
 %prep
 %autosetup -n Meteo-KDE-%{commit}
 cp package/contents/icons/LICENSE LICENSE-MET-Norway
+cp package/contents/locations/LICENSE-GEONAMES.txt LICENSE-GEONAMES.txt
+cp package/contents/locations/LICENSE-COMMUNES.txt LICENSE-COMMUNES.txt
 %build
+cmake -S location -B build-location -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=%{_prefix} -DMETEO_QML_INSTALL_DIR=%{_libdir}/qt6/qml
+cmake --build build-location -j%{?_smp_build_ncpus}
 %install
+DESTDIR=%{buildroot} cmake --install build-location
+install -Dpm 0644 data/org.denamiel.meteo-location.desktop %{buildroot}%{_datadir}/applications/org.denamiel.meteo-location.desktop
 install -d %{buildroot}%{_datadir}/plasma/plasmoids/org.denamiel.meteo
 cp -a package/. %{buildroot}%{_datadir}/plasma/plasmoids/org.denamiel.meteo/
 install -Dpm 0644 data/meteo-kde.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/meteo-kde.svg
 %check
+ctest --test-dir build-location --output-on-failure
+export QML_IMPORT_PATH="$PWD/build-location/qml"
 node tests/test_weather.js
 node -e 'if(require("./package/metadata.json").KPlugin.Icon!=="meteo-kde") process.exit(1)'
 test -s %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/meteo-kde.svg
@@ -49,6 +65,7 @@ for form in planar horizontal; do
     grep -F 'METEO_KDE_SMOKE model 6 6' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE view' "widget-$form.log"
     grep -E 'METEO_KDE_SMOKE configuration$' "widget-$form.log"
+    grep -F 'METEO_KDE_SMOKE location search and selection' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE cache' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE hourly 6' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE decimals' "widget-$form.log"
@@ -63,11 +80,16 @@ for form in planar horizontal; do
     if grep -E 'error when loading applet|Error loading QML file|Invalid property assignment|is not a type|Cannot assign|ReferenceError|TypeError|module .* is not installed|Binding loop|METEO_KDE_SMOKE configuration (impossible|échouée)|METEO_KDE_SMOKE sunrise sunset échoué' "widget-$form.checked.log"; then exit 1; fi
 done
 %files
-%license LICENSE LICENSE-MET-Norway
+%license LICENSE LICENSE-MET-Norway LICENSE-GEONAMES.txt LICENSE-COMMUNES.txt
 %doc README.md
 %{_datadir}/plasma/plasmoids/org.denamiel.meteo/
 %{_datadir}/icons/hicolor/scalable/apps/meteo-kde.svg
+%{_datadir}/applications/org.denamiel.meteo-location.desktop
+%{_libdir}/qt6/qml/org/denamiel/meteolocation/
 %changelog
+* Tue Dec 29 2026 Meteo KDE contributors - 0.1.0-0.11.rc11
+- Recherche locale de villes et communes, géolocalisation facultative et fuseau horaire du lieu.
+- Migration du paquet vers le module Qt natif, sans changement d'identifiant ni des réglages.
 * Tue Dec 29 2026 Meteo KDE contributors - 0.1.0-0.10.rc10
 - Nouveau nom visible : Mirivue Météo. Identifiant, paquet et réglages inchangés.
 * Tue Dec 29 2026 Meteo KDE contributors - 0.1.0-0.9.rc9

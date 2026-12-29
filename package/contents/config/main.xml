@@ -6,6 +6,8 @@
     <entry name="latitude" type="String"><default>45.68</default></entry>
     <entry name="longitude" type="String"><default>6.39</default></entry>
     <entry name="altitude" type="Int"><default>340</default></entry>
+    <entry name="autoAltitude" type="Bool"><default>false</default></entry>
+    <entry name="timeZone" type="String"><default></default></entry>
     <entry name="showDetails" type="Bool"><default>true</default></entry>
     <entry name="showTitle" type="Bool"><default>true</default></entry>
     <entry name="showForecast" type="Bool"><default>true</default></entry>
