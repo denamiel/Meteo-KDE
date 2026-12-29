@@ -1,0 +1,56 @@
+name: Vérifier Météo KDE RC10 distribuée par COPR
+on:
+  push:
+    branches: [codex/verification-rpm-rc10]
+    paths: [.github/workflows/verify-rpm-rc10.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    container: fedora:45
+    steps:
+      - name: Vérifier la provenance du paquet et le widget réellement installé
+        shell: bash
+        run: |
+          set -euo pipefail
+          dnf -y install dnf5-plugins gnupg2 curl nodejs plasma-sdk plasma-desktop dbus-daemon xorg-x11-server-Xvfb xorg-x11-xauth
+          dnf -y copr enable pdenams/Meteo-KDE
+          repo=copr:copr.fedorainfracloud.org:pdenams:Meteo-KDE
+          found=0
+          for attempt in {1..30}; do
+            dnf --repo="$repo" --refresh repoquery --qf '%{name} %{epoch} %{version} %{release} %{arch}' meteo-kde | tee repo-versions
+            if grep -F '0.1.0 0.10.rc10.fc45 noarch' repo-versions; then found=1; break; fi
+            sleep 15
+          done
+          test "$found" = 1
+          dnf --repo="$repo" download 'meteo-kde-0.1.0-0.10.rc10.fc45.noarch'
+          test "$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' ./*.rpm)" = 'meteo-kde-0.1.0-0.10.rc10.fc45.noarch'
+          curl -fsSLo copr-key https://download.copr.fedorainfracloud.org/results/pdenams/Meteo-KDE/pubkey.gpg
+          fpr=$(gpg --batch --show-keys --with-colons copr-key | awk -F: '$1=="fpr"{print tolower($10);exit}')
+          test "$fpr" = 35dbb9394413bcd130030609b5701172ca73390a
+          rpm --import copr-key
+          rpmkeys --checksig --verbose *.rpm | tee signature
+          grep -Ei 'signature.*OK' signature
+          curl -fsSLo exact.rpm https://download.copr.fedorainfracloud.org/results/pdenams/Meteo-KDE/fedora-45-x86_64/11609249-meteo-kde/meteo-kde-0.1.0-0.10.rc10.fc45.noarch.rpm
+          cmp exact.rpm meteo-kde-0.1.0-0.10.rc10.fc45.noarch.rpm
+          curl -fsSLo previous.rpm https://download.copr.fedorainfracloud.org/results/pdenams/Meteo-KDE/fedora-45-x86_64/11609103-meteo-kde/meteo-kde-0.1.0-0.9.rc9.fc45.noarch.rpm
+          rpmkeys --checksig --verbose previous.rpm
+          dnf -y install ./previous.rpm
+          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' meteo-kde)" = '0.1.0-0.9.rc9.fc45'
+          node -e 'const p=require("/usr/share/plasma/plasmoids/org.denamiel.meteo/metadata.json").KPlugin; if(p.Name!=="Météo KDE" || p.Id!=="org.denamiel.meteo") process.exit(1)'
+          dnf -y upgrade ./meteo-kde-0.1.0-0.10.rc10.fc45.noarch.rpm
+          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' meteo-kde)" = '0.1.0-0.10.rc10.fc45'
+          rpm -V meteo-kde
+          mkdir -p verify/tests verify/data
+          cp -a /usr/share/plasma/plasmoids/org.denamiel.meteo verify/package
+          cp /usr/share/icons/hicolor/scalable/apps/meteo-kde.svg verify/data/
+          grep -F '<entry name="demoMode" type="Bool"><default>false' verify/package/contents/config/main.xml
+          for f in test_weather.js test_sunrise_viewer.sh; do
+            curl -fsSLo "verify/tests/$f" "https://raw.githubusercontent.com/denamiel/Meteo-KDE/570f162e29f7421cd15f92670a10cedb926a15e7/tests/$f"
+          done
+          cd verify
+          TZ=Europe/Paris node tests/test_weather.js
+          bash tests/test_sunrise_viewer.sh
+          echo 'MIRIVUE METEO RC10 : dépôt signé, mise à niveau RC9, nom, identifiant et horaires dans Plasma validés'
