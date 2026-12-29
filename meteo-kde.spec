@@ -1,8 +1,8 @@
-%global commit d6e34c64660d9fb1e39cd1d5cb78efee500ab5cc
+%global commit 570f162e29f7421cd15f92670a10cedb926a15e7
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.9.rc9%{?dist}
-Summary:        Plasmoid météo autonome pour KDE Plasma 6
+Release:        0.10.rc10%{?dist}
+Summary:        Mirivue Météo - plasmoïde météo autonome pour KDE Plasma 6
 License:        MIT
 URL:            https://github.com/denamiel/Meteo-KDE
 Source0:        %{url}/archive/%{commit}.tar.gz#/Meteo-KDE-%{commit}.tar.gz
@@ -68,6 +68,8 @@ done
 %{_datadir}/plasma/plasmoids/org.denamiel.meteo/
 %{_datadir}/icons/hicolor/scalable/apps/meteo-kde.svg
 %changelog
+* Tue Dec 29 2026 Meteo KDE contributors - 0.1.0-0.10.rc10
+- Nouveau nom visible : Mirivue Météo. Identifiant, paquet et réglages inchangés.
 * Tue Dec 29 2026 Meteo KDE contributors - 0.1.0-0.9.rc9
 - Heures locales de lever et de coucher du soleil après la durée du jour courant.
 * Mon Dec 28 2026 Meteo KDE contributors - 0.1.0-0.8.rc8
