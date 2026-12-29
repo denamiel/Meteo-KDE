@@ -21,3 +21,7 @@ La première ouverture importe, si accessible, les préférences du widget porta
 - « Aide… » depuis le menu contextuel, la zone de notification et les réglages explique le démarrage automatique natif.
 - Tests matériels nécessaires : consentement/refus de localisation réelle sur Windows 11 ; aucun test simulé n'est une preuve de fonctionnement de la géolocalisation physique.
 - Avant nouvelle soumission privée : fiche française et anglaise, politique de confidentialité mise à jour, capability location expliquée, prix gratuit et audience privée inchangés. Publication publique séparée.
+
+## Version 0.1.6 : communes françaises
+
+- Le catalogue officiel API Géo (Licence Ouverte 2.0), identique à KDE, remplace les entrées GeoNames pour les 34 969 communes françaises, y compris les cinq départements et régions d’outre-mer. Recherche locale, code du département, homonymes, fuseau et coordonnées du centre géographique ; altitude laissée automatique. GeoNames reste la source internationale. Les réglages existants ne sont pas modifiés.

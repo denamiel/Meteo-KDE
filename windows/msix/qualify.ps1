@@ -22,7 +22,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Signature de développement non vérifiée' }
     Add-AppxPackage -Path $signed -ErrorAction Stop
     $installed=Get-AppxPackage -Name $packageName
-    if (!$installed -or $installed.Version.ToString() -ne '0.1.5.0') { throw 'Paquet non installé à la version attendue' }
+    if (!$installed -or $installed.Version.ToString() -ne '0.1.6.0') { throw 'Paquet non installé à la version attendue' }
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;

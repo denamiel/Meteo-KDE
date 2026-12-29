@@ -33,10 +33,23 @@ Check(english.Condition=="Cloudy"&&english.Direction=="W-SW"&&WeatherData.Number
 Check(Sun(12,29)=="8 h 43 (08:15 to 16:58)"&&Sun(6,21,"90")=="24 h 00 (polar day)","English daylight");
 L.Apply("fr");
 Check(WeatherData.Coordinates("45.68","6.39",null)=="lat=45.6800&lon=6.3900","altitude automatique");
-var cityData="Albertville\tAlbertville\tFR\t84\t45.68\t6.39\t340\tEurope/Paris\t19000\nSaint-Denis\tSaint-Denis\tRE\tRE\t-20.88\t55.45\t\tIndian/Reunion\t150000\nÉvian\tEvian\tFR\t84\t46.4\t6.59\t372\tEurope/Paris\t9000";
+var cityData="Albertville\tAlbertville\tFR\tSavoie (73)\t45.68\t6.39\t\tEurope/Paris\t19000\t73011\nSaint-Denis\tSaint-Denis\tRE\tLa Réunion (974)\t-20.88\t55.45\t\tIndian/Reunion\t150000\t97411\nÉvian\tEvian\tFR\tHaute-Savoie (74)\t46.4\t6.59\t\tEurope/Paris\t9000\t74119";
 var catalog=Places.Read(new StringReader(cityData));
 Check(catalog.Count==3&&catalog.Search("evian").Single().Name=="Évian"&&catalog.Search("saint-denis").Single().Country=="RE","recherche locale accent et ultramarin");
+Check(catalog.Search("Albertville").Single().Label=="Albertville (73) – Savoie, France"&&catalog.Search("Albertville").Single().Altitude==null,"code départemental Savoie, altitude automatique");
+Check(catalog.Search("Saint-Denis").Single().Label=="Saint-Denis (974) – La Réunion, France","département ultramarin");
+var abroad=Places.Read(new StringReader("Albertville\tAlbertville\tUS\tAL\t34.27\t-86.21\t300\tAmerica/Chicago\t22000"));
+Check(abroad.Search("albertville").Single().Label=="Albertville (US, AL)","homonymes internationaux préservés");
 Check(catalog.Nearest(45.69,6.40)?.Name=="Albertville"&&catalog.Nearest(0,0)==null&&catalog.Nearest(-20.88,55.45)?.Altitude==null,"proximité et altitude facultative");
+if(args.Length==1) {
+    using var file=File.OpenRead(args[0]);using var zip=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Decompress);using var reader=new StreamReader(zip);
+    var actual=Places.Read(reader);
+    var albertville=actual.Search("Albertville");
+    Check(actual.Count>200000&&albertville.Count(p=>p.Country=="FR")==1&&albertville.Any(p=>p.InseeCode=="73011"&&p.Label=="Albertville (73) – Savoie, France"&&p.Zone=="Europe/Paris"&&p.Altitude==null&&Math.Abs(p.Latitude-45.6647)<0.00001&&Math.Abs(p.Longitude-6.4100)<0.00001)&&albertville.Any(p=>p.Country=="US"&&p.InseeCode==null),"catalogue final : Albertville Savoie et homonymes US");
+    Check(actual.Search("Rochefourchat").Any(p=>p.InseeCode=="26274"&&p.Label.Contains("(26)")),"toutes les communes : Rochefourchat");
+    Check(actual.Search("saint-aubin").Where(p=>p.Name=="Saint-Aubin"&&p.InseeCode!=null).Select(p=>p.Region).Distinct().Count()>5,"homonymes départementaux");
+    Check(actual.Search("Saint-Denis").Any(p=>p.InseeCode=="97411"&&p.Zone=="Indian/Reunion"&&p.Label=="Saint-Denis (974) – La Réunion, France"),"catalogue final : La Réunion");
+}
 var folder=Path.Combine(Path.GetTempPath(),"MeteoWinTests-"+Guid.NewGuid());Directory.CreateDirectory(folder);
 try{
   Check(!Preferences.Load(folder).Configured,"premier démarrage demande un lieu");

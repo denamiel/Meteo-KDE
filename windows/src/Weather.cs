@@ -199,7 +199,7 @@ public sealed class WeatherClient: IDisposable
         this.folder=folder;
         client=handler==null?new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate}):new HttpClient(handler);
         client.Timeout=TimeSpan.FromSeconds(20);
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mirivue-Meteo/0.1.5 (+https://github.com/denamiel/Meteo-KDE)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mirivue-Meteo/0.1.6 (+https://github.com/denamiel/Meteo-KDE)");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         client.MaxResponseContentBufferSize=1_000_000;
     }

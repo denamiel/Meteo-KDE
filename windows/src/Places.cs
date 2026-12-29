@@ -7,9 +7,20 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 namespace MeteoWindows;
-public sealed record Place(string Name,string Ascii,string Country,string Region,double Latitude,double Longitude,int? Altitude,string Zone,int Population)
+public sealed record Place(string Name,string Ascii,string Country,string Region,double Latitude,double Longitude,int? Altitude,string Zone,int Population,string? InseeCode=null)
 {
-    public string Label => $"{Name} ({Country}{(string.IsNullOrEmpty(Region)?"":", "+Region)})";
+    public string Label {
+        get {
+            if(InseeCode is not null) {
+                int i=Region.LastIndexOf(" (",StringComparison.Ordinal);
+                if(i>0&&Region.EndsWith(")",StringComparison.Ordinal)) {
+                    string department=Region[..i], code=Region[(i+2)..^1];
+                    return $"{Name} ({code}) – {department}, France";
+                }
+            }
+            return $"{Name} ({Country}{(string.IsNullOrEmpty(Region)?"":", "+Region)})";
+        }
+    }
 }
 public sealed class Places
 {
@@ -20,15 +31,15 @@ public sealed class Places
         var list=new List<Place>();string? line;
         while((line=reader.ReadLine())!=null){
             var v=line.Split('\t');
-            if(v.Length!=9||!double.TryParse(v[4],NumberStyles.Float,CultureInfo.InvariantCulture,out double lat)||!double.TryParse(v[5],NumberStyles.Float,CultureInfo.InvariantCulture,out double lon)||!double.IsFinite(lat)||!double.IsFinite(lon)||Math.Abs(lat)>90||Math.Abs(lon)>180)continue;
+            if((v.Length!=9&&v.Length!=10)||!double.TryParse(v[4],NumberStyles.Float,CultureInfo.InvariantCulture,out double lat)||!double.TryParse(v[5],NumberStyles.Float,CultureInfo.InvariantCulture,out double lon)||!double.IsFinite(lat)||!double.IsFinite(lon)||Math.Abs(lat)>90||Math.Abs(lon)>180)continue;
             int? alt=int.TryParse(v[6],NumberStyles.Integer,CultureInfo.InvariantCulture,out int a)&&a>=-400&&a<=9000?a:null;
             int.TryParse(v[8],NumberStyles.Integer,CultureInfo.InvariantCulture,out int pop);
-            list.Add(new(v[0],v[1],v[2],v[3],lat,lon,alt,v[7],pop));
+            list.Add(new(v[0],v[1],v[2],v[3],lat,lon,alt,v[7],pop,v.Length==10?v[9]:null));
         }
         return new(list);
     }
     public static Places Open(){
-        using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("MeteoWindows.Places")??throw new IOException("GeoNames index is missing");
+        using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("MeteoWindows.Places")??throw new IOException("Offline place index is missing");
         using var gz=new GZipStream(stream,CompressionMode.Decompress);
         using var reader=new StreamReader(gz,Encoding.UTF8);
         return Read(reader);
