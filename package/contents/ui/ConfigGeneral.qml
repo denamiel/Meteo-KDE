@@ -57,8 +57,12 @@ Kirigami.FormLayout {
     property alias cfg_blurStrength: blurLevel.value
     readonly property string blurPercentageText: percentage.text
     QQC2.TextField { id: place; Kirigami.FormData.label: "Lieu :"; placeholderText: "Albertville"; maximumLength: 80; onTextEdited: locator.cancelLocation() }
-    QQC2.TextField { id: lat; Kirigami.FormData.label: "Latitude :"; placeholderText: "45,68"; maximumLength: 12; onTextEdited: {config.cfg_timeZone=""; locator.cancelLocation()}; validator: DoubleValidator { bottom: -90; top: 90; decimals: 4; notation: DoubleValidator.StandardNotation } }
-    QQC2.TextField { id: lon; Kirigami.FormData.label: "Longitude :"; placeholderText: "6,39"; maximumLength: 12; onTextEdited: {config.cfg_timeZone=""; locator.cancelLocation()}; validator: DoubleValidator { bottom: -180; top: 180; decimals: 4; notation: DoubleValidator.StandardNotation } }
+    QQC2.TextField { id: lat; Kirigami.FormData.label: "Latitude :"; placeholderText: "45,68"; maximumLength: 12; onTextEdited: { config.cfg_timeZone=""; locator.cancelLocation() }
+        validator: DoubleValidator { bottom: -90; top: 90; decimals: 4; notation: DoubleValidator.StandardNotation }
+    }
+    QQC2.TextField { id: lon; Kirigami.FormData.label: "Longitude :"; placeholderText: "6,39"; maximumLength: 12; onTextEdited: { config.cfg_timeZone=""; locator.cancelLocation() }
+        validator: DoubleValidator { bottom: -180; top: 180; decimals: 4; notation: DoubleValidator.StandardNotation }
+    }
     QQC2.SpinBox { id: alt; Kirigami.FormData.label: "Altitude (m) :"; from: -400; to: 9000; editable: true; enabled: !automaticAlt.checked }
     QQC2.CheckBox { id: automaticAlt; text:"Altitude automatique (MET Norway)" }
     QQC2.Label { Kirigami.FormData.label:"Fuseau horaire :"; text:config.cfg_timeZone || "Ordinateur"; wrapMode:Text.Wrap; Layout.fillWidth:true; Layout.preferredWidth:Kirigami.Units.gridUnit*20 }
