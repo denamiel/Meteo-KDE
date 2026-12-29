@@ -1,4 +1,4 @@
-# Météo Windows — prototype portable 0.1.3
+# Météo Windows — prototype portable 0.1.4
 
 Portage indépendant du widget Météo KDE, en C# / WPF natif, pour Windows 11 x64. Pas de service, de modification de la configuration Windows, d'administration, de module navigateur, ni de géolocalisation automatique.
 
@@ -8,7 +8,9 @@ Le clic droit dans le widget ou l'icône de la zone de notification donne accès
 
 Le verre dépoli utilise l’API officielle en lecture seule IDesktopWallpaper pour lire le papier peint configuré. Seule la zone derrière le panneau est rasterisée, floutée et teintée localement en mémoire, avec le rayon réglable de 0 à 100 % avec valeur affichée en temps réel. Aucune capture d’écran, aucun accès aux autres fenêtres, aucune transmission du papier peint. Le positionnement couvre les modes remplir, ajuster, étirer, centrer, mosaïque et étendu. Il existe un repli sur fond standard si l’image est inaccessible et en contraste élevé. Le panneau se resynchronise après déplacement ou changement de papier peint.
 
-MET Norway : https://api.met.no/weatherapi/locationforecast/2.0/documentation ; données sous CC BY 4.0/NLOD 2.0 (https://api.met.no/doc/License). Les extrema quotidiens sont agrégés localement ; ceux du jour ne couvrent que les données disponibles ; la durée du jour est calculée selon l'approximation NOAA, horizon dégagé. Les icônes météo issues de metno/weathericons sont sous licence MIT (voir licences). Le lieu par défaut est le centre approximatif d'Albertville (45,68/6,39/340). Seule la localisation configurée est envoyée au fournisseur via HTTPS. Cache local, Expires, If-Modified-Since, délai de réessai, pas de requête avant expiration même sur clic.
+MET Norway : https://api.met.no/weatherapi/locationforecast/2.0/documentation ; données sous CC BY 4.0/NLOD 2.0 (https://api.met.no/doc/License). Les extrema quotidiens sont agrégés localement ; ceux du jour ne couvrent que les données disponibles ; la durée du jour et les heures de lever/coucher du jour courant sont calculées selon l'approximation NOAA, horizon dégagé sans prise en compte du relief. Les heures sont dans le fuseau du système (heure d'été/hiver comprise) ; les prévisions quotidiennes gardent la durée seule.
+
+**Mise à jour 0.1.4 :** quitter le widget par son menu, remplacer uniquement `MeteoWindows.exe` dans le dossier où il est déjà installé, puis le relancer. Les raccourcis et les préférences restent inchangés. Les icônes météo issues de metno/weathericons sont sous licence MIT (voir licences). Le lieu par défaut est le centre approximatif d'Albertville (45,68/6,39/340). Seule la localisation configurée est envoyée au fournisseur via HTTPS. Cache local, Expires, If-Modified-Since, délai de réessai, pas de requête avant expiration même sur clic.
 
 ## Qualification
 

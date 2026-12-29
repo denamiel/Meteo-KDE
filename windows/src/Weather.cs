@@ -78,14 +78,44 @@ public static class WeatherData
     public static string Number(double? x,int decimals) => x.HasValue && double.IsFinite(x.Value) ? Math.Round(x.Value,decimals,MidpointRounding.AwayFromZero).ToString("N"+decimals,Fr):"—";
     public static string Degrees(double? x,int digits) => x.HasValue?Number(x,digits)+"°":"—";
     public static string Temperature(double? x,int digits) => x.HasValue?Number(x,digits)+" °C":"—";
-    public static int Daylight(DateTime date,double lat) {
-        if(Math.Abs(lat)>90||!double.IsFinite(lat))throw new FormatException();
-        double g=2*Math.PI*(date.DayOfYear-1)/(DateTime.IsLeapYear(date.Year)?366:365), dec=0.006918-0.399912*Math.Cos(g)+0.070257*Math.Sin(g)-0.006758*Math.Cos(2*g)+0.000907*Math.Sin(2*g)-0.002697*Math.Cos(3*g)+0.001480*Math.Sin(3*g), p=lat*Math.PI/180;
+    // Same NOAA approximation and minute rounding as the Plasma widget.
+    sealed record SolarDay(int Minutes,double Half,double EquationTime);
+    static SolarDay Solar(DateTime date,double lat) {
+        if(Math.Abs(lat)>90||!double.IsFinite(lat))throw new FormatException("Latitude invalide");
+        double g=2*Math.PI*(date.DayOfYear-1)/(DateTime.IsLeapYear(date.Year)?366:365),
+            dec=0.006918-0.399912*Math.Cos(g)+0.070257*Math.Sin(g)-0.006758*Math.Cos(2*g)+0.000907*Math.Sin(2*g)-0.002697*Math.Cos(3*g)+0.001480*Math.Sin(3*g), p=lat*Math.PI/180;
         double x=(Math.Cos(90.833*Math.PI/180)-Math.Sin(p)*Math.Sin(dec))/(Math.Cos(p)*Math.Cos(dec));
-        return x>=1?0:x<=-1?1440:(int)Math.Round(1440*Math.Acos(x)/Math.PI,MidpointRounding.AwayFromZero);
+        if(x>=1)return new(0,0,0);
+        if(x<=-1)return new(1440,720,0);
+        double half=720*Math.Acos(x)/Math.PI;
+        double equation=229.18*(0.000075+0.001868*Math.Cos(g)-0.032077*Math.Sin(g)-0.014615*Math.Cos(2*g)-0.040849*Math.Sin(2*g));
+        return new((int)Math.Floor(2*half+0.5),half,equation);
     }
-    public static string DaylightText(DateTime date,string latitude) {
-        int n=Daylight(date,double.Parse(latitude.Replace(',','.'),Inv));return $"{n/60} h {n%60:00}";
+    static bool SolarAngle(string? value,int limit,out double n) {
+        string text=(value??"").Trim().Replace(',','.');
+        n=0;
+        return Regex.IsMatch(text,@"^[+-]?\d+(?:\.\d{1,4})?$")&&double.TryParse(text,NumberStyles.Float,Inv,out n)&&double.IsFinite(n)&&Math.Abs(n)<=limit;
+    }
+    static string Duration(int n) => $"{n/60} h {n%60:00}";
+    public static int Daylight(DateTime date,double lat) => Solar(date,lat).Minutes;
+    public static string DaylightText(DateTime date,string latitude) =>
+        SolarAngle(latitude,90,out double lat)?Duration(Daylight(date,lat)):"—";
+    public static string DaylightWithTimes(DateTime date,string latitude,string longitude,TimeZoneInfo zone) {
+        if(!SolarAngle(latitude,90,out double lat))return "—";
+        var day=Solar(date,lat);string label=Duration(day.Minutes);
+        if(day.Minutes==0&&day.Half==0)return label+" (nuit polaire)";
+        if(day.Minutes==1440&&day.Half==720)return label+" (jour polaire)";
+        if(!SolarAngle(longitude,180,out double lon))return label;
+        var midnight=new DateTimeOffset(date.Year,date.Month,date.Day,0,0,0,TimeSpan.Zero);
+        double noon=720-4*lon-day.EquationTime;
+        var rise=midnight.AddMinutes(Math.Floor(noon-day.Half+0.5));
+        var set=rise.AddMinutes(day.Minutes);
+        string Clock(DateTimeOffset utc) {
+            var local=TimeZoneInfo.ConvertTime(utc,zone);
+            int offset=(local.Date-date.Date).Days;
+            return local.ToString("HH:mm",Inv)+(offset==0?"":$" (J{(offset>0?"+":"−")}{Math.Abs(offset)})");
+        }
+        return $"{label} (de {Clock(rise)} à {Clock(set)})";
     }
     public static string DayLabel(DateTime d) => new[]{"dim.","lun.","mar.","mer.","jeu.","ven.","sam."}[(int)d.DayOfWeek];
     public static string Condition(string code) {
@@ -163,7 +193,7 @@ public sealed class WeatherClient: IDisposable
         this.folder=folder;
         client=handler==null?new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate}):new HttpClient(handler);
         client.Timeout=TimeSpan.FromSeconds(20);
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Meteo-Windows/0.1.3 (+https://github.com/denamiel/Meteo-KDE)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Meteo-Windows/0.1.4 (+https://github.com/denamiel/Meteo-KDE)");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         client.MaxResponseContentBufferSize=1_000_000;
     }

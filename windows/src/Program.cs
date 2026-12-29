@@ -108,6 +108,12 @@ internal sealed class Controller:IDisposable
         await Task.Delay(250);card.UpdateLayout();
         if (!card.GlassReady) throw new InvalidOperationException("Vrai fond flouté non chargé");
         if(card.LayoutRows<10||card.ActualWidth<400||card.ActualHeight<300)throw new InvalidOperationException("Taille du panneau incorrecte");
+        string expectedSun=WeatherData.DaylightWithTimes(DateTime.Now,P.Latitude,P.Longitude,TimeZoneInfo.Local);
+        if(card.SolarLabel!=expectedSun||!expectedSun.Contains("(de ")||!card.SolarFits)throw new InvalidOperationException("Horaires solaires absents ou rognés");
+        double originalWidth=card.Width;card.Width=400;await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);card.UpdateLayout();
+        if(Math.Abs(card.ActualWidth-400)>1||card.SolarLabel!=expectedSun||!card.SolarFits)throw new InvalidOperationException("Horaires solaires rognés en largeur minimale");
+        card.Width=originalWidth;await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);card.UpdateLayout();card.RefreshWallpaper();
+        File.AppendAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "meteo-glass-test.txt"),"; horaires solaires OK (400 et "+originalWidth+" DIP) : "+expectedSun);
         var png=new PngBitmapEncoder();var bitmap=new RenderTargetBitmap((int)Math.Ceiling(card.ActualWidth),(int)Math.Ceiling(card.ActualHeight),96,96,PixelFormats.Pbgra32);
         bitmap.Render(card);
         // Verify the visible card, not only the standalone sampler. In the
@@ -119,7 +125,7 @@ internal sealed class Controller:IDisposable
         File.AppendAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "meteo-glass-test.txt"),"; fenêtre visible, pixels bleus="+blue);
         png.Frames.Add(BitmapFrame.Create(bitmap));Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);using(var stream=File.Create(path))png.Save(stream);
         hourly=true; card.Render(result,false,hourly);card.UpdateLayout();if(card.ForecastCount!=6)throw new InvalidOperationException("Vue horaire");
-        int originalRows=card.LayoutRows; P.ShowDetails=false;P.ShowDaylight=false;P.ShowDecimals=true;card.Render(result,false,false);if(card.LayoutRows>originalRows-4)throw new InvalidOperationException("Configuration non appliquée");
+        int originalRows=card.LayoutRows; P.ShowDetails=false;P.ShowDaylight=false;P.ShowDecimals=true;card.Render(result,false,false);if(card.SolarLabel!=null||card.LayoutRows>originalRows-4)throw new InvalidOperationException("Configuration non appliquée");
         var settings=new SettingsWindow(P); if(!settings.BlurLabel.Text.Contains("65 %")) throw new InvalidOperationException("Pourcentage initial absent"); settings.BlurSlider.Value=35; if(!settings.BlurLabel.Text.Contains("35 %")) throw new InvalidOperationException("Pourcentage non actualisé"); settings.BlurSlider.Value=100; if(!settings.BlurLabel.Text.Contains("100 %")) throw new InvalidOperationException("Pourcentage maximum absent"); settings.Close();
         card.ForceFallbackForTest();if(card.GlassReady)throw new InvalidOperationException("Repli fond incorrect");
         P.Background=1;CreateCard();await Dispatcher.Yield(DispatcherPriority.ApplicationIdle); DesktopWindowStyle.AssertToolWindow(card!);
@@ -142,6 +148,12 @@ internal sealed class Card:Window
     public bool IsSettingsOpen {get;set;}
     bool highContrast=>SystemParameters.HighContrast;
     public int LayoutRows {get;private set;} public int ForecastCount {get;private set;}
+    TextBlock? solarTitle,solarValue;
+    public string? SolarLabel=>solarValue?.Text;
+    public bool SolarFits=>solarTitle!=null&&solarValue!=null&&
+        solarTitle.ActualWidth>0&&solarValue.ActualWidth>0&&
+        solarTitle.DesiredSize.Width<=solarTitle.ActualWidth+solarTitle.Margin.Left+solarTitle.Margin.Right+1&&solarValue.DesiredSize.Height<=solarValue.ActualHeight+1&&
+        solarValue.ActualHeight>0;
     static SolidColorBrush Brush(string color)=>(SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
     Brush Fg=>highContrast?SystemColors.WindowTextBrush:Brush("#FFF5F5F5");
     Brush Muted=>highContrast?SystemColors.GrayTextBrush:Brush("#FFCCCCD4");
@@ -247,8 +259,17 @@ internal sealed class Card:Window
     void Detail(string icon,string title,string value) {
         var g=Grid2(new GridLength(30),Star,Auto);Add(g,WeatherIcon(icon,22),0);Add(g,T(title),1);Add(g,T(value),2);Row(g,8);
     }
+    void SolarDetail() {
+        var g=Grid2(new GridLength(30),Auto,Star);
+        Add(g,WeatherIcon("daylight",22),0);
+        solarTitle=T("Durée du jour");solarTitle.Margin=new Thickness(0,0,7,0);solarTitle.TextTrimming=TextTrimming.None;
+        solarValue=T(WeatherData.DaylightWithTimes(DateTime.Now,p.Latitude,p.Longitude,TimeZoneInfo.Local));
+        solarValue.TextAlignment=TextAlignment.Right;solarValue.TextWrapping=TextWrapping.Wrap;solarValue.TextTrimming=TextTrimming.None;
+        g.ToolTip="Horaires théoriques, en heure locale du système, pour un horizon dégagé (sans relief).";
+        Add(g,solarTitle,1);Add(g,solarValue,2);Row(g,8);
+    }
     public void Render(WeatherResult? result,bool busy,bool hourly){
-        content.Children.Clear();LayoutRows=0;ForecastCount=0;int digits=p.ShowDecimals?1:0;var f=result?.Forecast;
+        content.Children.Clear();solarTitle=null;solarValue=null;LayoutRows=0;ForecastCount=0;int digits=p.ShowDecimals?1:0;var f=result?.Forecast;
         var refreshButton=Button("\uE72C",refresh,false,true);refreshButton.IsEnabled=!busy;refreshButton.ToolTip="Actualiser les prévisions. Le cache du fournisseur reste respecté.";AutomationProperties.SetName(refreshButton,"Actualiser les prévisions");
         if(p.ShowTitle){var h=Grid2(Star,Auto);Add(h,T(p.Place,18,false,true),0);Add(h,refreshButton,1);Row(h,18);}
         var main=Grid2(new GridLength(90),Star,Auto,Auto);
@@ -261,7 +282,7 @@ internal sealed class Card:Window
         if(f?.Daily.FirstOrDefault() is Day d){var range=T(WeatherData.Degrees(d.High,digits)+" / "+WeatherData.Degrees(d.Low,digits),15,true);range.HorizontalAlignment=HorizontalAlignment.Right;if(d.Partial)range.ToolTip="Minima et maxima disponibles pour le reste de la journée.";temp.Children.Add(range);}
         Add(main,temp,2);if(!p.ShowTitle)Add(main,refreshButton,3);Row(main,24);
         if(p.ShowDetails){Detail("pressure","Pression atmosphérique",f?.Pressure is double pr?WeatherData.Number(pr,digits)+" hPa":"—");Detail("humidity","Humidité",f?.Humidity is double hum?WeatherData.Number(hum,0)+" %":"—");Detail("wind","Vitesse du vent",f?.Wind is double wind?WeatherData.Number(wind,digits)+" km/h"+(string.IsNullOrEmpty(f.Direction)?"":" ("+f.Direction+")"):"—");}
-        if(p.ShowDaylight)Detail("daylight","Durée du jour",WeatherData.DaylightText(DateTime.Now,p.Latitude));
+        if(p.ShowDaylight)SolarDetail();
         if(p.ShowForecast){
             var tabs=Grid2(Star,Star);Add(tabs,Button("Quotidienne",()=>toggle(false),!hourly),0);Add(tabs,Button("Heure par heure",()=>toggle(true),hourly),1);tabs.Margin=new Thickness(0,5,0,7);Row(tabs,5);
             if(f!=null) {

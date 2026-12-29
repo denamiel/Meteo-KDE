@@ -14,6 +14,15 @@ Check(model.Daily[0].Partial&&model.Daily[0].High>=model.Daily[0].Low,"extrema p
 Check(WeatherData.DayLabel(new DateTime(2026,12,28))=="lun."&&WeatherData.Number(8.7,1)=="8,7"&&WeatherData.Degrees(8.7,0)=="9°","français et décimales");
 Check(WeatherData.Daylight(new DateTime(2026,12,28),45.68)==522,"durée du jour Albertville");
 Check(WeatherData.Daylight(new DateTime(2026,6,21),89)==1440&&WeatherData.Daylight(new DateTime(2026,12,21),89)==0,"jour et nuit polaires");
+var paris=TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");
+string Sun(int month,int day,string lat="45,68",string lon="6,39")=>WeatherData.DaylightWithTimes(new DateTime(2026,month,day),lat,lon,paris);
+Check(Sun(12,29)=="8 h 43 (de 08:15 à 16:58)","horaires Albertville, parité KDE hiver");
+Check(Sun(6,21)=="15 h 43 (de 05:44 à 21:27)","horaires été");
+Check(Sun(3,29)=="12 h 35 (de 07:22 à 19:57)"&&Sun(10,25)=="10 h 31 (de 07:03 à 17:34)","changements d’heure");
+Check(Sun(12,29,"45.68","-8.61")=="8 h 43 (de 09:15 à 17:58)","longitude ouest");
+Check(WeatherData.DaylightWithTimes(new DateTime(2026,12,29),"45.68","6.39",TimeZoneInfo.Utc)=="8 h 43 (de 07:15 à 15:58)","heure UTC");
+Check(Sun(12,29,"90")=="0 h 00 (nuit polaire)"&&Sun(6,21,"90")=="24 h 00 (jour polaire)","pas d’horaires fictifs aux pôles");
+Check(Sun(12,29,"0","180").Contains("J−1")&&Sun(12,29,"bad")=="—"&&Sun(12,29,"45.68","bad")=="8 h 43","date locale décalée et coordonnées invalides");
 Check(WeatherData.Coordinates("45,68","6.39",340)=="lat=45.6800&lon=6.3900&altitude=340","coordonnées");
 try{WeatherData.Coordinates("45&lon=0","6.39",340);throw new Exception("injection acceptée");}catch(FormatException){Console.WriteLine("OK injection bloquée");}
 Check(WeatherData.Retry(null,403,now)==now.AddHours(6)&&WeatherData.Retry(now.AddHours(4),429,now)==now.AddHours(4),"temporisation erreurs");
