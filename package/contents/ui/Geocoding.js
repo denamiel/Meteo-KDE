@@ -29,7 +29,7 @@ function parse(payload) {
     }
     return rows
 }
-function url(q) { return "https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=100&language=fr" }
+function url(q,language) { return "https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=100&language="+(language==="en"?"en":"fr") }
 function cached(q,now) { var e=cache[q]; return e && now-e.at<86400000 ? e.rows:null }
 function remember(q,rows,now) { cache[q]={rows:rows,at:now}; var keys=Object.keys(cache); if(keys.length>32) delete cache[keys[0]] }
 function begin(now) {lastRequest=now}

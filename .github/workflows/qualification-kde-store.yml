@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 18
     steps:
       - name: Dépendances d'exécution uniquement
-        run: dnf -y install git nodejs plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth tzdata glibc-common zip unzip
+        run: dnf -y install git nodejs plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth tzdata glibc-common glibc-langpack-fr glibc-langpack-en gettext zip unzip
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -20,6 +20,8 @@ jobs:
         run: |
           rpm -q tzdata
           python3 tools/generate-zone-data.py
+          mkdir -p package/contents/locale/fr/LC_MESSAGES
+          msgfmt --check -o package/contents/locale/fr/LC_MESSAGES/plasma_applet_org.denamiel.meteo.mo po/fr.po
       - name: Contrôler modèle et recherche
         run: |
           node tests/test_weather.js
@@ -41,9 +43,11 @@ jobs:
           test ! -d "$XDG_DATA_HOME/plasma/plasmoids/org.denamiel.meteo"
           echo METEO_PORTABLE_ARCHIVE_INSTALL_OK
       - name: Affichage réel de l'archive installée et carte
-        run: bash tests/test_sunrise_viewer.sh
+        run: |
+          LANG=fr_FR.UTF-8 LC_ALL=fr_FR.UTF-8 LANGUAGE=fr bash tests/test_sunrise_viewer.sh
+          LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en bash tests/test_sunrise_viewer.sh
       - name: Verre dépoli et mode logiciel
-        run: bash tests/test_plasma_viewer_glass.sh
+        run: LANG=fr_FR.UTF-8 LC_ALL=fr_FR.UTF-8 LANGUAGE=fr bash tests/test_plasma_viewer_glass.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

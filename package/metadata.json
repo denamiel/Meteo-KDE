@@ -2,12 +2,13 @@
   "KPlugin": {
     "Id": "org.denamiel.meteo",
     "Name": "Mirivue Météo",
-    "Description": "Prévisions météo sobres et autonomes, données MET Norway",
+    "Description": "Clean, standalone weather forecasts from MET Norway",
     "Icon": "meteo-kde",
     "Category": "Environment and Weather",
     "Version": "0.1.0",
     "License": "MIT",
-    "Website": "https://github.com/denamiel/Mirivue-Meteo"
+    "Website": "https://github.com/denamiel/Mirivue-Meteo",
+    "Description[fr]": "Prévisions météo sobres et autonomes, données MET Norway"
   },
   "KPackageStructure": "Plasma/Applet",
   "X-Plasma-API-Minimum-Version": "6.0"

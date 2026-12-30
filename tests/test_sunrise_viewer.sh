@@ -2,6 +2,8 @@
 set -euo pipefail
 export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME=generic QT_NO_XDG_DESKTOP_PORTAL=1 QT_FORCE_STDERR_LOGGING=1
 export XDG_CURRENT_DESKTOP=KDE TZ=Europe/Paris
+language=fr
+if [[ ${LANGUAGE:-} == en* ]]; then language=en; fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -a package "$work/widget"
@@ -34,7 +36,14 @@ for entry in 'planar 350x480' 'planar 600x480' 'horizontal 600x480' 'horizontal 
     set -e
     cat "$log"
     test "$rc" = 124 -o "$rc" = 0
-    grep -E 'METEO_KDE_SMOKE sunrise sunset [0-9]+ h [0-9]{2} \(de [0-9]{2}:[0-9]{2} à [0-9]{2}:[0-9]{2}\)' "$log"
+    if [[ "$language" == fr ]]; then
+        grep -E 'METEO_KDE_SMOKE sunrise sunset [0-9]+ h [0-9]{2} \(de [0-9]{2}:[0-9]{2} à [0-9]{2}:[0-9]{2}\)' "$log"
+    else
+        grep -E 'METEO_KDE_SMOKE sunrise sunset [0-9]+ h [0-9]{2} \(from [0-9]{2}:[0-9]{2} to [0-9]{2}:[0-9]{2}\)' "$log"
+    fi
+    grep -F "METEO_PORTABLE_I18N $language " "$log"
+    grep -F 'METEO_KDE_SMOKE decimals' "$log"
+    ! grep -F 'METEO_KDE_SMOKE traduction échouée' "$log"
     grep -F 'METEO_KDE_SMOKE hourly 6' "$log"
     grep -F 'METEO_KDE_SMOKE panel configuration' "$log"
     grep -F 'METEO_KDE_SMOKE location search and selection' "$log"
@@ -48,7 +57,7 @@ for entry in 'planar 350x480' 'planar 600x480' 'horizontal 600x480' 'horizontal 
         test -s "$work/compact.png"
         if [[ -n "${GITHUB_WORKSPACE:-}" ]]; then
             mkdir -p "$GITHUB_WORKSPACE/panel-captures"
-            cp "$work/compact.png" "$GITHUB_WORKSPACE/panel-captures/$size.png"
+            cp "$work/compact.png" "$GITHUB_WORKSPACE/panel-captures/$language-$size.png"
         fi
         if grep -F 'METEO_KDE_SMOKE compact échoué' "$log" || grep -F 'METEO_KDE_SMOKE compact fallback échoué' "$log"; then exit 1; fi
     fi

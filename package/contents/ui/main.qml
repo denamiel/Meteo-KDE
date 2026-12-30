@@ -9,6 +9,7 @@ import "WeatherData.js" as Data
 
 PlasmoidItem {
     id: root
+    readonly property bool english: i18n("en") !== "fr"
     Plasmoid.icon: "meteo-kde"
     readonly property int backgroundMode: Plasmoid.configuration.backgroundMode
     readonly property Item wallpaperItem: {
@@ -23,22 +24,22 @@ PlasmoidItem {
         : backgroundMode===2 ? PlasmaCore.Types.DefaultBackground
         : PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
     preferredRepresentation: Plasmoid.formFactor === PlasmaCore.Types.Planar ? fullRepresentation : compactRepresentation
-    toolTipMainText: Plasmoid.configuration.place || "Météo"
+    toolTipMainText: Plasmoid.configuration.place || i18n("Weather")
     toolTipSubText: provider.weather ? provider.weather.condition + " · " + root.temp(provider.weather.temperature) : provider.message
     property bool hourly: false
     property double dayClock: Date.now()
     readonly property int digits: Plasmoid.configuration.showDecimals ? 1 : 0
     readonly property var forecast: provider.weather
-    function number(value,digits) { return value===null || value===undefined ? "—" : Number(value).toLocaleString(Qt.locale("fr_FR"),"f",digits) }
+    function number(value,digits) { return value===null || value===undefined ? "—" : Number(value).toLocaleString(Qt.locale(),"f",digits) }
     function temp(value) { return value===null || value===undefined ? "—" : number(value,digits)+" °C" }
     function degree(value) { return value===null || value===undefined ? "—" : number(value,digits)+"°" }
     function iconUrl(code) { return /^[a-z_]{1,48}$/.test(code || "") && code!=="unknown" ? Qt.resolvedUrl("../icons/"+code+".svg") : "" }
     function age() {
         if(!provider.updated) return ""
         var n=Math.max(0,Math.floor((Date.now()-provider.updated)/60000))
-        if(n<1) return "À l’instant"
-        if(n<60) return "Il y a "+n+" min"
-        return "Il y a "+Math.floor(n/60)+" h"
+        if(n<1) return i18n("Just now")
+        if(n<60) return i18n("%1 min ago", n)
+        return i18n("%1 h ago", Math.floor(n/60))
     }
     property string ageText: age()
     Connections { target:provider; function onUpdatedChanged() { root.ageText=root.age() } }
@@ -88,11 +89,14 @@ PlasmoidItem {
                         Plasmoid.configuration.showDecimals=false
                         var rounded=root.degree(8.7)
                         Plasmoid.configuration.showDecimals=true
-                        if(rounded==="9°" && root.degree(8.7)==="8,7°") console.info("METEO_KDE_SMOKE decimals")
+                        if(rounded==="9°" && root.degree(8.7)===(root.english?"8.7°":"8,7°")) console.info("METEO_KDE_SMOKE decimals")
                     }
+                    if(object.searchButtonText===(root.english?"Search":"Rechercher") && object.panelTemperatureText===(root.english?"Temperature":"Température") && fullRepresentationItem && fullRepresentationItem.daylightTitle===(root.english?"Daylight duration":"Durée du jour") && fullRepresentationItem.dailyText===(root.english?"Daily":"Quotidienne") && fullRepresentationItem.hourlyText===(root.english?"Hourly":"Heure par heure") && root.forecast.condition===(root.english?"Cloudy":"Nuageux"))
+                        console.info("METEO_PORTABLE_I18N",root.english?"en":"fr",root.forecast.condition,object.searchButtonText,object.panelTemperatureText)
+                    else console.error("METEO_KDE_SMOKE traduction échouée",root.english,object.searchButtonText,object.panelTemperatureText,root.forecast.condition)
                     qaSettings=object; object.searchPlace("Albertville")
                 } else console.error("METEO_KDE_SMOKE configuration impossible")
-                if(fullRepresentationItem && /^\d+ h \d{2} \(de \d{2}:\d{2} à \d{2}:\d{2}\)$/.test(fullRepresentationItem.solarLabel) && fullRepresentationItem.solarFits)
+                if(fullRepresentationItem && (root.english?/^\d+ h \d{2} \(from \d{2}:\d{2} to \d{2}:\d{2}\)$/:/^\d+ h \d{2} \(de \d{2}:\d{2} à \d{2}:\d{2}\)$/).test(fullRepresentationItem.solarLabel) && fullRepresentationItem.solarFits)
                     console.info("METEO_KDE_SMOKE sunrise sunset",fullRepresentationItem.solarLabel)
                 else console.error("METEO_KDE_SMOKE sunrise sunset échoué")
                 provider.put("qa",{body:JSON.stringify(provider.demoPayload),expires:Date.now()+3600000,modified:"",updated:Date.now(),retry:0})
@@ -289,6 +293,9 @@ PlasmoidItem {
         id: cardWrapper
         readonly property bool glassReady: glass.ready
         readonly property string solarLabel: daylightRow.value
+        readonly property string daylightTitle: daylightRow.title
+        readonly property string dailyText: dailyButton.text
+        readonly property string hourlyText: hourlyButton.text
         readonly property bool solarFits: daylightRow.valueFits
         readonly property int padding: glassReady ? Kirigami.Units.largeSpacing : 0
         Layout.minimumWidth: Kirigami.Units.gridUnit*18+2*padding
@@ -315,15 +322,15 @@ PlasmoidItem {
         RowLayout {
             visible:Plasmoid.configuration.showTitle
             Layout.fillWidth:true
-            PC.Label { text:Plasmoid.configuration.place||"Météo";font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight }
-            PC.ToolButton { icon.name:"view-refresh"; text:"Actualiser"; display:QQC2.AbstractButton.IconOnly; enabled:!provider.busy;onClicked:provider.refresh(); Accessible.name:"Actualiser les prévisions" }
+            PC.Label { text:Plasmoid.configuration.place||i18n("Weather");font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight }
+            PC.ToolButton { icon.name:"view-refresh"; text:i18n("Refresh"); display:QQC2.AbstractButton.IconOnly; enabled:!provider.busy;onClicked:provider.refresh(); Accessible.name:i18n("Refresh forecast") }
         }
         RowLayout {
             Layout.fillWidth:true;spacing:Kirigami.Units.largeSpacing
             WeatherIcon { extent:Kirigami.Units.iconSizes.huge; symbol:root.forecast?root.forecast.symbol:"unknown";Layout.alignment:Qt.AlignVCenter }
             ColumnLayout {
                 Layout.fillWidth:true;spacing:0
-                PC.Label { text:root.forecast?root.forecast.condition:"Météo";font.pointSize:Kirigami.Theme.defaultFont.pointSize*1.35;Layout.fillWidth:true;wrapMode:Text.WordWrap }
+                PC.Label { text:root.forecast?root.forecast.condition:i18n("Weather");font.pointSize:Kirigami.Theme.defaultFont.pointSize*1.35;Layout.fillWidth:true;wrapMode:Text.WordWrap }
                 PC.Label { text:provider.message||root.ageText;opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.fillWidth:true;wrapMode:Text.WordWrap }
             }
             ColumnLayout {
@@ -334,33 +341,33 @@ PlasmoidItem {
                     opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.alignment:Qt.AlignRight
                     HoverHandler { id: rangeHover }
                     QQC2.ToolTip.visible: rangeHover.hovered && !!root.forecast && root.forecast.daily.length>0 && !!root.forecast.daily[0].partial
-                    QQC2.ToolTip.text: "Prévisions des températures minimale et maximale pour les heures restant à venir aujourd’hui."
+                    QQC2.ToolTip.text: i18n("Minimum and maximum temperatures forecast for the rest of today.")
                 }
             }
-            PC.ToolButton { visible:!Plasmoid.configuration.showTitle;icon.name:"view-refresh";text:"Actualiser";display:QQC2.AbstractButton.IconOnly;enabled:!provider.busy;onClicked:provider.refresh(); Accessible.name:"Actualiser les prévisions" }
+            PC.ToolButton { visible:!Plasmoid.configuration.showTitle;icon.name:"view-refresh";text:i18n("Refresh");display:QQC2.AbstractButton.IconOnly;enabled:!provider.busy;onClicked:provider.refresh(); Accessible.name:i18n("Refresh forecast") }
         }
         ColumnLayout {
             visible:Plasmoid.configuration.showDetails; Layout.fillWidth:true;spacing:Kirigami.Units.smallSpacing
-            DetailRow { iconName:"pressure"; title:"Pression atmosphérique"; value:root.forecast && root.forecast.pressure!==null?root.number(root.forecast.pressure,root.digits)+" hPa":"—" }
-            DetailRow { iconName:"humidity"; title:"Humidité"; value:root.forecast && root.forecast.humidity!==null?root.number(root.forecast.humidity,0)+" %":"—" }
-            DetailRow { iconName:"wind"; title:"Vitesse du vent"; value:root.forecast && root.forecast.wind!==null?root.number(root.forecast.wind,root.digits)+" km/h"+(root.forecast.direction?" ("+root.forecast.direction+")":""):"—" }
+            DetailRow { iconName:"pressure"; title:i18n("Atmospheric pressure"); value:root.forecast && root.forecast.pressure!==null?root.number(root.forecast.pressure,root.digits)+" hPa":"—" }
+            DetailRow { iconName:"humidity"; title:i18n("Humidity"); value:root.forecast && root.forecast.humidity!==null?root.number(root.forecast.humidity,0)+" %":"—" }
+            DetailRow { iconName:"wind"; title:i18n("Wind speed"); value:root.forecast && root.forecast.wind!==null?root.number(root.forecast.wind,root.digits)+" km/h"+(root.forecast.direction?" ("+root.forecast.direction+")":""):"—" }
         }
         DetailRow {
             id: daylightRow
             visible:Plasmoid.configuration.showDaylight
-            iconName:"daylight"; title:"Durée du jour"; wrapValue:true
-            value:Data.daylightWithTimes(root.dayClock,Plasmoid.configuration.latitude,Plasmoid.configuration.longitude,provider.timeZone?provider.localParts:null)
+            iconName:"daylight"; title:i18n("Daylight duration"); wrapValue:true
+            value:Data.daylightWithTimes(root.dayClock,Plasmoid.configuration.latitude,Plasmoid.configuration.longitude,provider.timeZone?provider.localParts:null,root.english)
             HoverHandler { id: sunHover }
             QQC2.ToolTip.visible:sunHover.hovered
-            QQC2.ToolTip.text:"Lever et coucher théoriques du soleil, dans le fuseau du lieu choisi s’il est connu, sinon celui de l’ordinateur, sans tenir compte du relief."
+            QQC2.ToolTip.text:i18n("Calculated sunrise and sunset in the selected location's time zone, or the computer's time zone if unknown, assuming an unobstructed horizon.")
         }
         ColumnLayout {
             visible:Plasmoid.configuration.showForecast
             Layout.fillWidth:true;spacing:Kirigami.Units.smallSpacing
             RowLayout {
                 Layout.fillWidth:true;spacing:0
-                PC.Button { text:"Quotidienne"; checkable:true;checked:!root.hourly;Layout.fillWidth:true;onClicked:root.hourly=false }
-                PC.Button { text:"Heure par heure";checkable:true;checked:root.hourly;Layout.fillWidth:true;onClicked:root.hourly=true }
+                PC.Button { id:dailyButton; text:i18n("Daily"); checkable:true;checked:!root.hourly;Layout.fillWidth:true;onClicked:root.hourly=false }
+                PC.Button { id:hourlyButton; text:i18n("Hourly");checkable:true;checked:root.hourly;Layout.fillWidth:true;onClicked:root.hourly=true }
             }
             RowLayout {
                 Layout.fillWidth:true;spacing:Kirigami.Units.smallSpacing
@@ -372,8 +379,8 @@ PlasmoidItem {
                         spacing:0
                         HoverHandler { id: dayHover }
                         QQC2.ToolTip.visible: dayHover.hovered && !root.hourly && !!modelData.partial
-                        QQC2.ToolTip.text: "Aujourd’hui, les températures minimale et maximale portent uniquement sur les heures restant à venir."
-                        PC.Label { text:(root.hourly?Data.hourLabel(modelData.time,provider.timeZone?provider.localParts:null):Data.dayLabel(modelData.time,provider.timeZone?provider.localParts:null));Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;font.pointSize:Kirigami.Theme.smallFont.pointSize }
+                        QQC2.ToolTip.text: i18n("Today's minimum and maximum temperatures cover only the remaining hours.")
+                        PC.Label { text:(root.hourly?Data.hourLabel(modelData.time,provider.timeZone?provider.localParts:null):Data.dayLabel(modelData.time,provider.timeZone?provider.localParts:null,root.english));Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;font.pointSize:Kirigami.Theme.smallFont.pointSize }
                         WeatherIcon { extent:Kirigami.Units.iconSizes.medium;symbol:modelData.symbol;Layout.alignment:Qt.AlignHCenter }
                         PC.Label { text:root.degree(root.hourly?modelData.temperature:modelData.high);Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter }
                         PC.Label { visible:!root.hourly;text:root.degree(modelData.low);opacity:.65;font.pointSize:Kirigami.Theme.smallFont.pointSize;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter }

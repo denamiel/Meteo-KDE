@@ -1,0 +1,243 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Mirivue Météo\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "en"
+msgstr "fr"
+
+msgid "Weather"
+msgstr "Météo"
+
+msgid "Refresh"
+msgstr "Actualiser"
+
+msgid "Refresh forecast"
+msgstr "Actualiser les prévisions"
+
+msgid "Minimum and maximum temperatures forecast for the rest of today."
+msgstr "Prévisions des températures minimale et maximale pour les heures restant à venir aujourd’hui."
+
+msgid "Atmospheric pressure"
+msgstr "Pression atmosphérique"
+
+msgid "Humidity"
+msgstr "Humidité"
+
+msgid "Wind speed"
+msgstr "Vitesse du vent"
+
+msgid "Daylight duration"
+msgstr "Durée du jour"
+
+msgid "Calculated sunrise and sunset in the selected location's time zone, or the computer's time zone if unknown, assuming an unobstructed horizon."
+msgstr "Lever et coucher théoriques du soleil, dans le fuseau du lieu choisi s’il est connu, sinon celui de l’ordinateur, sans tenir compte du relief."
+
+msgid "Daily"
+msgstr "Quotidienne"
+
+msgid "Hourly"
+msgstr "Heure par heure"
+
+msgid "Today's minimum and maximum temperatures cover only the remaining hours."
+msgstr "Aujourd’hui, les températures minimale et maximale portent uniquement sur les heures restant à venir."
+
+msgid "Just now"
+msgstr "À l’instant"
+
+msgid "%1 min ago"
+msgstr "Il y a %1 min"
+
+msgid "%1 h ago"
+msgstr "Il y a %1 h"
+
+msgid "Loading…"
+msgstr "Chargement…"
+
+msgid "Invalid coordinates"
+msgstr "Coordonnées invalides"
+
+msgid "Last available forecast"
+msgstr "Dernières prévisions disponibles"
+
+msgid "Weather temporarily unavailable"
+msgstr "Météo momentanément indisponible"
+
+msgid "Refreshing…"
+msgstr "Actualisation…"
+
+msgid "Weather unavailable"
+msgstr "Météo indisponible"
+
+msgid "Weather unavailable (HTTP %1)"
+msgstr "Météo indisponible (HTTP %1)"
+
+msgid "Connection timed out"
+msgstr "Délai de connexion dépassé"
+
+msgid "Location detected · estimated accuracy %1 m. Check before applying."
+msgstr "Position détectée · précision estimée %1 m. Vérifie avant d’appliquer."
+
+msgid "Location detected. Check before applying."
+msgstr "Position détectée. Vérifie avant d’appliquer."
+
+msgid "Search for a place:"
+msgstr "Rechercher un lieu :"
+
+msgid "City, neighbourhood, postal code"
+msgstr "Ville, quartier, code postal"
+
+msgid "Search"
+msgstr "Rechercher"
+
+msgid "Search results"
+msgstr "Résultats de la recherche"
+
+msgid "Select"
+msgstr "Choisir"
+
+msgid "Searching online…"
+msgstr "Recherche en ligne…"
+
+msgid "Cancel location"
+msgstr "Annuler la localisation"
+
+msgid "Locate me"
+msgstr "Me localiser"
+
+msgid "Location cancelled."
+msgstr "Localisation annulée."
+
+msgid "Locating via GeoClue…"
+msgstr "Recherche via GeoClue…"
+
+msgid "Search sends the entered place name to Open-Meteo only when you request it. “Locate me” makes a one-time request to GeoClue. No continuous tracking. Selected coordinates are saved locally; weather forecasts are independent of the search service."
+msgstr "La recherche envoie uniquement le lieu saisi à Open-Meteo lorsque tu cliques sur Rechercher. « Me localiser » sollicite ponctuellement GeoClue. Aucun suivi permanent. Les coordonnées choisies sont conservées localement ; les prévisions restent indépendantes du service de recherche."
+
+msgid "Place:"
+msgstr "Lieu :"
+
+msgid "Latitude:"
+msgstr "Latitude :"
+
+msgid "Longitude:"
+msgstr "Longitude :"
+
+msgid "Elevation (m):"
+msgstr "Altitude (m) :"
+
+msgid "Automatic elevation (MET Norway)"
+msgstr "Altitude automatique (MET Norway)"
+
+msgid "Time zone:"
+msgstr "Fuseau horaire :"
+
+msgid "Computer (default)"
+msgstr "Ordinateur (par défaut)"
+
+msgid "Unknown time zone: the computer's time zone will be used."
+msgstr "Fuseau inconnu : le fuseau de l’ordinateur sera utilisé."
+
+msgid "Show place name"
+msgstr "Afficher le nom du lieu"
+
+msgid "Show pressure, humidity and wind"
+msgstr "Afficher pression, humidité et vent"
+
+msgid "Show forecasts"
+msgstr "Afficher les prévisions"
+
+msgid "Show decimal places"
+msgstr "Afficher les décimales"
+
+msgid "Show daylight duration"
+msgstr "Afficher la durée du jour"
+
+msgid "Panel"
+msgstr "Barre des tâches"
+
+msgid "Weather icon"
+msgstr "Icône météo"
+
+msgid "Place name"
+msgstr "Nom du lieu"
+
+msgid "Temperature"
+msgstr "Température"
+
+msgid "Widget background:"
+msgstr "Fond du widget :"
+
+msgid "Plasma background"
+msgstr "Fond Plasma"
+
+msgid "No background"
+msgstr "Aucun fond"
+
+msgid "Frosted glass"
+msgstr "Verre dépoli"
+
+msgid "Blur level:"
+msgstr "Intensité du flou :"
+
+msgid "Blur level"
+msgstr "Intensité du flou"
+
+msgid "Frosted glass blurs only the desktop wallpaper behind the widget. If the graphics effect is unavailable, the Plasma background is used."
+msgstr "Le verre dépoli floute uniquement le papier peint situé derrière le widget sur le bureau. Si l’effet graphique est indisponible, le fond Plasma reste utilisé."
+
+msgid "The entered coordinates are sent to MET Norway. An approximate town centre is sufficient."
+msgstr "Les coordonnées saisies sont envoyées à MET Norway. Le centre approximatif d’une commune suffit."
+
+msgid "Forecast source:"
+msgstr "Source des prévisions :"
+
+msgid "Enter at least two characters."
+msgstr "Saisis au moins deux caractères."
+
+msgid "No places found."
+msgstr "Aucun lieu trouvé."
+
+msgid "Please wait before searching again."
+msgstr "Patiente avant de relancer une recherche."
+
+msgid "Search unavailable. Try again later or enter coordinates."
+msgstr "Recherche indisponible. Réessaie plus tard ou saisis les coordonnées."
+
+msgid "Invalid search response. You can still enter coordinates manually."
+msgstr "Réponse de recherche invalide. Les coordonnées manuelles restent possibles."
+
+msgid "Search unavailable."
+msgstr "Recherche indisponible."
+
+msgid "Request timed out. You can still enter coordinates manually."
+msgstr "Délai dépassé. Les coordonnées manuelles restent possibles."
+
+msgid "System location unavailable. Search for a place or enter coordinates."
+msgstr "Localisation système indisponible. Utilise la recherche ou les coordonnées."
+
+msgid "Location service unavailable."
+msgstr "Service de localisation indisponible."
+
+msgid "Detected location"
+msgstr "Position détectée"
+
+msgid "Location denied or unavailable."
+msgstr "Localisation refusée ou indisponible."
+
+msgid "Location request timed out."
+msgstr "Délai de localisation dépassé."
+
+msgid "Location and appearance"
+msgstr "Lieu et présentation"
+
+msgid "Forecasts from the Norwegian Meteorological Institute (<a href=\"https://api.met.no/weatherapi/locationforecast/2.0/documentation\">MET Norway</a>), licensed under <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>. Daily forecasts are aggregated; daylight duration is calculated locally. Place search: <a href=\"https://open-meteo.com/en/docs/geocoding-api\">Open-Meteo</a> / <a href=\"https://www.geonames.org/\">GeoNames</a> (CC BY 4.0, non-commercial service)."
+msgstr "Données de l’Institut météorologique norvégien (<a href=\"https://api.met.no/weatherapi/locationforecast/2.0/documentation\">MET Norway</a>), sous licence <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>. Les données sont agrégées par jour ; la durée astronomique du jour est calculée localement. Recherche de lieux : <a href=\"https://open-meteo.com/en/docs/geocoding-api\">Open-Meteo</a> / <a href=\"https://www.geonames.org/\">GeoNames</a> (CC BY 4.0, service non commercial)."
+
+msgid "Places: <a href=\"https://open-meteo.com/en/docs/geocoding-api\">Open-Meteo</a> / <a href=\"https://www.geonames.org/\">GeoNames</a>"
+msgstr "Lieux : <a href=\"https://open-meteo.com/en/docs/geocoding-api\">Open-Meteo</a> / <a href=\"https://www.geonames.org/\">GeoNames</a>"
+

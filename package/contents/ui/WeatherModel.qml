@@ -5,6 +5,7 @@ import "WeatherData.js" as Data
 
 Item {
     id: provider
+    readonly property bool english: i18n("en") !== "fr"
     property string latitude: "45.68"
     property string longitude: "6.39"
     property int altitude: 340
@@ -13,7 +14,7 @@ Item {
     function localParts(ms) { return Clock.parts(ms,timeZone) }
     property var weather: null
     property bool busy: false
-    property string message: "Chargement…"
+    property string message: i18n("Loading…")
     property bool stale: false
     property real updated: 0
     property real validUntil: 0
@@ -51,7 +52,7 @@ Item {
     function apply(entry, now) {
         if (!entry || !entry.body) { weather=null; updated=0; return false }
         try {
-            weather=Data.model(JSON.parse(entry.body),now,provider.timeZone?provider.localParts:null)
+            weather=Data.model(JSON.parse(entry.body),now,provider.timeZone?provider.localParts:null,provider.english)
             updated=entry.updated; validUntil=entry.expires; stale=now>=entry.expires
             return true
         } catch(e) { weather=null; updated=0; return false }
@@ -63,7 +64,7 @@ Item {
     }
     function locationChanged() {
         if (!initialized) return
-        cancel(); weather=null; updated=0; stale=false; message="Chargement…"; debounce.restart()
+        cancel(); weather=null; updated=0; stale=false; message=i18n("Loading…"); debounce.restart()
     }
     onLatitudeChanged: locationChanged()
     onLongitudeChanged: locationChanged()
@@ -71,16 +72,16 @@ Item {
     onAutoAltitudeChanged: locationChanged()
     onTimeZoneChanged: locationChanged()
     function refresh() {
-        if (demo) { if(demoPayload) { weather=Data.model(demoPayload,Date.now(),provider.timeZone?provider.localParts:null);updated=Date.now();stale=false;message="" }; return }
+        if (demo) { if(demoPayload) { weather=Data.model(demoPayload,Date.now(),provider.timeZone?provider.localParts:null,provider.english);updated=Date.now();stale=false;message="" }; return }
         var key=Data.coordinates(latitude,longitude,altitude,autoAltitude)
-        if(!key) { weather=null; message="Coordonnées invalides";return }
+        if(!key) { weather=null; message=i18n("Invalid coordinates");return }
         if(busy) return
         var now=Date.now(), entry=get(key)
         var cached=apply(entry,now)
         if(entry && cached && now<entry.expires) { message="";return }
-        if(entry && now<entry.retry) { message=cached?"Dernières prévisions disponibles":"Météo momentanément indisponible";return }
+        if(entry && now<entry.retry) { message=cached?i18n("Last available forecast"):i18n("Weather temporarily unavailable");return }
         if(busy || Data.inFlight[key]) return
-        busy=true; message=cached?"Actualisation…":"Chargement…"
+        busy=true; message=cached?i18n("Refreshing…"):i18n("Loading…")
         var original=entry || {body:"",expires:0,modified:"",updated:0,retry:0}
         var seq=++generation, xhr=new XMLHttpRequest(); request=xhr; requestKey=key; Data.inFlight[key]=true
         xhr.onreadystatechange=function() {
@@ -95,14 +96,14 @@ Item {
                 try {
                     var body=xhr.responseText
                     if(body.length>1000000) throw Error("Réponse trop grande")
-                    var parsed=Data.model(JSON.parse(body),at,provider.timeZone?provider.localParts:null)
+                    var parsed=Data.model(JSON.parse(body),at,provider.timeZone?provider.localParts:null,provider.english)
                     var e={body:body,expires:Data.expiry(xhr.getResponseHeader("Expires"),at),modified:xhr.getResponseHeader("Last-Modified")||"",updated:at,retry:0}
                     put(key,e);weather=parsed;updated=at;validUntil=e.expires;stale=false;message="";return
                 } catch(err) { status=0 }
             }
             original.retry=Data.retryTime(xhr.getResponseHeader("Retry-After"),status,at)
             put(key,original);apply(original,at);stale=!!weather
-            message=weather?"Dernières prévisions disponibles":"Météo indisponible"+(status?" (HTTP "+status+")":"")
+            message=weather?i18n("Last available forecast"):(status?i18n("Weather unavailable (HTTP %1)",status):i18n("Weather unavailable"))
         }
         try {
             xhr.open("GET","https://api.met.no/weatherapi/locationforecast/2.0/complete?"+key,true)
@@ -110,9 +111,9 @@ Item {
             xhr.setRequestHeader("Accept","application/json")
             if(original.modified && original.body) xhr.setRequestHeader("If-Modified-Since",original.modified)
             xhr.send();deadline.restart()
-        } catch(err) { cancel();original.retry=Data.retryTime("",0,Date.now());put(key,original);message="Météo indisponible";stale=!!weather }
+        } catch(err) { cancel();original.retry=Data.retryTime("",0,Date.now());put(key,original);message=i18n("Weather unavailable");stale=!!weather }
     }
-    Timer { id: deadline; interval: 20000; onTriggered: { var key=provider.requestKey;provider.cancel(); var e=provider.get(key)||{body:"",expires:0,modified:"",updated:0,retry:0};e.retry=Date.now()+30*60000;provider.put(key,e);provider.message=provider.weather?"Dernières prévisions disponibles":"Délai de connexion dépassé";provider.stale=!!provider.weather } }
+    Timer { id: deadline; interval: 20000; onTriggered: { var key=provider.requestKey;provider.cancel(); var e=provider.get(key)||{body:"",expires:0,modified:"",updated:0,retry:0};e.retry=Date.now()+30*60000;provider.put(key,e);provider.message=provider.weather?i18n("Last available forecast"):i18n("Connection timed out");provider.stale=!!provider.weather } }
     Timer { id: debounce; interval: 500; onTriggered: provider.refresh() }
     Timer { interval: 300000; repeat: true; running: provider.initialized && !provider.demo; onTriggered: provider.refresh() }
     Component.onCompleted: { initialized=true; debounce.restart() }

@@ -4,6 +4,7 @@ Item {
     id: backend
     visible: false
     property bool demo: false
+    readonly property string language: i18n("en")==="fr"?"fr":"en"
     property bool searching: false
     property bool locating: false
     property var results: []
@@ -22,11 +23,11 @@ Item {
     function search(value) {
         clearSearch()
         var q=Geo.query(value)
-        if(q.length<2) {searchMessage="Saisis au moins deux caractères."; return}
+        if(q.length<2) {searchMessage=i18n("Enter at least two characters."); return}
         if(demo) {results=Geo.fixture(q);return}
-        var now=Date.now(), remembered=Geo.cached(q,now)
-        if(remembered!==null) {results=remembered;searchMessage=results.length?"":"Aucun lieu trouvé.";return}
-        if(now<Geo.cooldownUntil || now-Geo.lastRequest<1000) {searchMessage="Patiente avant de relancer une recherche."; return}
+        var now=Date.now(), remembered=Geo.cached(language+":"+q,now)
+        if(remembered!==null) {results=remembered;searchMessage=results.length?"":i18n("No places found.");return}
+        if(now<Geo.cooldownUntil || now-Geo.lastRequest<1000) {searchMessage=i18n("Please wait before searching again."); return}
         cancelLocation()
         Geo.begin(now); searching=true
         var seq=++generation,xhr=new XMLHttpRequest();request=xhr
@@ -34,28 +35,28 @@ Item {
             if(xhr.readyState!==XMLHttpRequest.DONE || seq!==generation) return
             deadline.stop();request=null;searching=false
             if(xhr.status===429 || xhr.status===503) Geo.retry(xhr.getResponseHeader("Retry-After"),Date.now())
-            if(xhr.status!==200) {searchMessage="Recherche indisponible. Réessaie plus tard ou saisis les coordonnées.";return}
+            if(xhr.status!==200) {searchMessage=i18n("Search unavailable. Try again later or enter coordinates.");return}
             try {
                 if(xhr.responseText.length>500000) throw Error("Réponse trop grande")
                 results=Geo.parse(JSON.parse(xhr.responseText))
-                Geo.remember(q,results,Date.now())
-                searchMessage=results.length?"":"Aucun lieu trouvé."
-            } catch(e) {searchMessage="Réponse de recherche invalide. Les coordonnées manuelles restent possibles."}
+                Geo.remember(language+":"+q,results,Date.now())
+                searchMessage=results.length?"":i18n("No places found.")
+            } catch(e) {searchMessage=i18n("Invalid search response. You can still enter coordinates manually.")}
         }
         try {
-            xhr.open("GET",Geo.url(q),true)
+            xhr.open("GET",Geo.url(q,language),true)
             xhr.setRequestHeader("Accept","application/json")
             xhr.send();deadline.restart()
-        } catch(e) {cancelSearch();searchMessage="Recherche indisponible."}
+        } catch(e) {cancelSearch();searchMessage=i18n("Search unavailable.")}
     }
-    Timer {id:deadline;interval:12000;onTriggered:{backend.cancelSearch();backend.searchMessage="Délai dépassé. Les coordonnées manuelles restent possibles."}}
+    Timer {id:deadline;interval:12000;onTriggered:{backend.cancelSearch();backend.searchMessage=i18n("Request timed out. You can still enter coordinates manually.")}}
     Loader {
         id: positioning
         active: false
         source: "PortablePosition.qml"
         onLoaded: { if(backend.locating) item.locate() }
         onStatusChanged: if(status===Loader.Error && backend.locating) {
-            backend.locating=false; backend.locationFailed("Localisation système indisponible. Utilise la recherche ou les coordonnées."); Qt.callLater(backend.cancelLocation)
+            backend.locating=false; backend.locationFailed(i18n("System location unavailable. Search for a place or enter coordinates.")); Qt.callLater(backend.cancelLocation)
         }
     }
     Connections {

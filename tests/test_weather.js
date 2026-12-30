@@ -54,3 +54,11 @@ const rm=ctx.model(ctx.fixture(remote),remote,rc);
 assert.equal(ctx.dayLabel(rm.daily[0].time,rc),'mer.');
 assert.match(ctx.daylightWithTimes(remote,'-20.88','55.45',rc),/^\d+ h \d{2} \(de \d{2}:\d{2} à \d{2}:\d{2}\)$/);
 console.log('Fuseau horaire du lieu et altitude automatique : OK');
+
+const englishModel=ctx.model(fixture,now,null,true);
+assert.equal(englishModel.condition,"Cloudy");assert.equal(englishModel.direction,"W-SW");
+assert.equal(ctx.dayLabel(remote,rc,true),"Wed");
+assert.match(ctx.daylightWithTimes(remote,"-20.88","55.45",rc,true),/^\d+ h \d{2} \(from \d{2}:\d{2} to \d{2}:\d{2}\)$/);
+assert.equal(ctx.condition("rainshowersandthunder_night",true),"Thunderstorms");
+assert.equal(ctx.condition("partlycloudy_day",true),"Partly cloudy");
+console.log("English weather descriptions, wind, weekdays and solar labels: OK");

@@ -54,28 +54,28 @@ function durationLabel(m) {
 function daylightLabel(time, latitude,clock) {
     return durationLabel(daylightMinutes(time,latitude,clock))
 }
-function sunClockLabel(ms, midnight,clock) {
+function sunClockLabel(ms, midnight,clock,english) {
     var d=dateParts(Math.round(ms/60000)*60000,clock)
     var localDay=Date.UTC(d.year,d.month,d.day)
     var offset=Math.round((localDay-midnight)/86400000)
     return ("0"+d.hour).slice(-2)+":"+("0"+d.minute).slice(-2)
-        +(offset ? " (J"+(offset>0?"+":"−")+Math.abs(offset)+")" : "")
+        +(offset ? (english?" (D":" (J")+(offset>0?"+":"−")+Math.abs(offset)+")" : "")
 }
-function daylightWithTimes(time, latitude, longitude,clock) {
+function daylightWithTimes(time, latitude, longitude,clock,english) {
     var day=solarDay(time,latitude,clock), lon=solarAngle(longitude,180)
     if(day===null) return "—"
     var label=durationLabel(day.minutes)
-    if(day.polar==="day") return label+" (jour polaire)"
-    if(day.polar==="night") return label+" (nuit polaire)"
+    if(day.polar==="day") return label+(english?" (polar day)":" (jour polaire)")
+    if(day.polar==="night") return label+(english?" (polar night)":" (nuit polaire)")
     if(lon===null) return label
     var noon=720-4*lon-day.eqtime
     // Arrondir l’intervalle à la minute comme la durée affichée. Les deux
     // horaires restent cohérents à une minute près avec le calcul NOAA.
     var rise=Math.round((day.midnight+(noon-day.half)*60000)/60000)*60000
     var set=rise+day.minutes*60000
-    return label+" (de "+sunClockLabel(rise,day.midnight,clock)+" à "+sunClockLabel(set,day.midnight,clock)+")"
+    return label+(english?" (from ":" (de ")+sunClockLabel(rise,day.midnight,clock,english)+(english?" to ":" à ")+sunClockLabel(set,day.midnight,clock,english)+")"
 }
-function dayLabel(time,clock) { return ["dim.","lun.","mar.","mer.","jeu.","ven.","sam."][dateParts(time,clock).weekday] }
+function dayLabel(time,clock,english) { return (english?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]:["dim.","lun.","mar.","mer.","jeu.","ven.","sam."])[dateParts(time,clock).weekday] }
 function hourLabel(time,clock) { var p=dateParts(time,clock); return ("0"+p.hour).slice(-2)+":"+("0"+p.minute).slice(-2) }
 function dayKey(date) { return date.year + "/" + (date.month + 1) + "/" + date.day }
 function symbol(data, periods) {
@@ -86,24 +86,24 @@ function symbol(data, periods) {
     }
     return "unknown"
 }
-function condition(code) {
+function condition(code,english) {
     var base = String(code || "").replace(/_(day|night|polartwilight)$/, "")
-    if (base === "clearsky") return "Ciel dégagé"
-    if (base === "fair") return "Peu nuageux"
-    if (base === "partlycloudy") return "Partiellement nuageux"
-    if (base === "cloudy") return "Nuageux"
-    if (base === "fog") return "Brouillard"
-    if (base.indexOf("thunder") >= 0) return "Orages"
-    if (base.indexOf("sleet") >= 0) return "Pluie et neige"
-    if (base.indexOf("snow") >= 0) return base.indexOf("shower") >= 0 ? "Averses de neige" : "Neige"
-    if (base.indexOf("rain") >= 0) return base.indexOf("shower") >= 0 ? "Averses" : "Pluie"
-    return "Indisponible"
+    if (base === "clearsky") return (english?"Clear sky":"Ciel dégagé")
+    if (base === "fair") return (english?"Fair":"Peu nuageux")
+    if (base === "partlycloudy") return (english?"Partly cloudy":"Partiellement nuageux")
+    if (base === "cloudy") return (english?"Cloudy":"Nuageux")
+    if (base === "fog") return (english?"Fog":"Brouillard")
+    if (base.indexOf("thunder") >= 0) return (english?"Thunderstorms":"Orages")
+    if (base.indexOf("sleet") >= 0) return (english?"Sleet":"Pluie et neige")
+    if (base.indexOf("snow") >= 0) return base.indexOf("shower") >= 0 ? (english?"Snow showers":"Averses de neige") : (english?"Snow":"Neige")
+    if (base.indexOf("rain") >= 0) return base.indexOf("shower") >= 0 ? (english?"Rain showers":"Averses") : (english?"Rain":"Pluie")
+    return (english?"Unavailable":"Indisponible")
 }
-function windDirection(deg) {
+function windDirection(deg,english) {
     if (number(deg) === null) return ""
-    return ["N","N-NE","NE","E-NE","E","E-SE","SE","S-SE","S","S-SO","SO","O-SO","O","O-NO","NO","N-NO"][Math.round(((deg % 360 + 360) % 360) / 22.5) % 16]
+    return (english?["N","N-NE","NE","E-NE","E","E-SE","SE","S-SE","S","S-SW","SW","W-SW","W","W-NW","NW","N-NW"]:["N","N-NE","NE","E-NE","E","E-SE","SE","S-SE","S","S-SO","SO","O-SO","O","O-NO","NO","N-NO"])[Math.round(((deg % 360 + 360) % 360) / 22.5) % 16]
 }
-function model(payload, now, clock) {
+function model(payload, now, clock,english) {
     var entries = payload && payload.properties && payload.properties.timeseries
     if (!Array.isArray(entries) || !entries.length) throw Error("Prévisions absentes")
     var units = payload.properties.meta && payload.properties.meta.units || {}
@@ -121,10 +121,10 @@ function model(payload, now, clock) {
     if (rows[rows.length-1].time < now) throw Error("Prévisions expirées")
     var code = symbol(current.data,["next_1_hours","next_6_hours","next_12_hours"])
     var info = current.details
-    var result = {temperature:current.temperature, symbol:code, condition:condition(code), time:current.time,
+    var result = {temperature:current.temperature, symbol:code, condition:condition(code,english), time:current.time,
         pressure:number(info.air_pressure_at_sea_level), humidity:number(info.relative_humidity),
         wind:number(info.wind_speed) === null ? null : info.wind_speed * 3.6,
-        direction:windDirection(info.wind_from_direction), daily:[], hourly:[]}
+        direction:windDirection(info.wind_from_direction,english), daily:[], hourly:[]}
     var firstDay = dateParts(now,clock), groups = ({}), order = []
     for (i=0; i<rows.length; i++) {
         var r=rows[i], date=dateParts(r.time,clock), key=dayKey(date)
