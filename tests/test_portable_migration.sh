@@ -12,6 +12,11 @@ chmod 700 "$XDG_RUNTIME_DIR"
 export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=meteo-qa XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true
 export LANG=fr_FR.UTF-8 LC_ALL=fr_FR.UTF-8 LANGUAGE=fr
 export LIBGL_ALWAYS_SOFTWARE=1 QML_DISABLE_DISK_CACHE=1
+export QT_FORCE_STDERR_LOGGING=1 QT_NO_XDG_DESKTOP_PORTAL=1 QT_QPA_PLATFORMTHEME=generic
+export XDG_SESSION_DESKTOP=KDE
+# D-Bus service activation otherwise uses the environment from before the isolated
+# XDG directories and Wayland session were established.
+dbus-update-activation-environment HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_RUNTIME_DIR QT_QPA_PLATFORM WAYLAND_DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP KDE_FULL_SESSION LANG LC_ALL LANGUAGE LIBGL_ALWAYS_SOFTWARE QT_FORCE_STDERR_LOGGING QT_NO_XDG_DESKTOP_PORTAL QT_QPA_PLATFORMTHEME
 # Do not contact live weather/geocoding during this profile migration.
 export http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9
 shellpid= kwinpid=
@@ -44,10 +49,14 @@ startshell() {
   QML_IMPORT_TRACE=1 plasmashell >"$work/$phase.log" 2>&1 &
   shellpid=$!
   for i in $(seq 1 60); do
-    if evalscript 'print("READY "+desktops().length)' 2>/dev/null | grep -Eq 'READY [1-9]'; then return 0; fi
+    local output
+    output="$(evalscript 'print("READY "+desktops().length)' 2>&1 || true)"
+    if [[ "$output" =~ READY\ [1-9] ]]; then echo "$output"; return 0; fi
+    if ((i % 10 == 0)); then echo "Shell startup $phase: $output"; fi
     kill -0 "$shellpid"
     sleep 1
   done
+  gdbus introspect --session --dest org.kde.plasmashell --object-path /PlasmaShell || true
   echo "No initialized desktop $phase" >&2
   return 1
 }
