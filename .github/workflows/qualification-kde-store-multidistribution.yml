@@ -1,0 +1,84 @@
+name: Mirivue Météo — archive portable Arch et Ubuntu
+on:
+  push:
+    branches: [codex/kde-store-portable]
+    paths: [.github/workflows/qualification-kde-store-multidistribution.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: arch
+            image: archlinux:base
+          - distro: ubuntu
+            image: ubuntu:26.04
+    container: ${{ matrix.image }}
+    steps:
+      - name: Dépendances natives Arch
+        if: matrix.distro == 'arch'
+        run: |
+          pacman -Syu --noconfirm --needed git plasma-workspace plasma-desktop plasma-sdk kirigami dbus glib2 python python-pillow mesa libglvnd xorg-server-xvfb xorg-xauth unzip which
+          printf 'fr_FR.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\n' >> /etc/locale.gen
+          locale-gen
+          pacman -Q plasma-workspace plasma-sdk qt6-base
+      - name: Dépendances natives Ubuntu
+        if: matrix.distro == 'ubuntu'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates plasma-workspace plasma-desktop plasma-sdk qml6-module-org-kde-kirigami qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-localstorage qml6-module-qtquick-effects dbus-x11 xvfb xauth python3 python3-pil libgl1-mesa-dri libglx-mesa0 locales unzip fonts-noto-core
+          locale-gen fr_FR.UTF-8 en_US.UTF-8
+          dpkg-query -W plasma-workspace plasma-sdk libqt6core6t64
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Vérifier correspondance des sources au candidat Fedora
+        run: git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code c0881e333bee40fbe1d941a636145deb9a0036bc HEAD -- package tests tools po
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-validation
+          run-id: 52841568716
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Installer l'archive identique sans dépendance spécifique
+        shell: bash
+        run: |
+          set -euo pipefail
+          dbus-uuidgen --ensure
+          archive="$(find candidate -name mirivue-meteo-portable.plasmoid -type f -print -quit)"
+          test -n "$archive"
+          sha256sum "$archive"
+          export XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)"
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          kpackagetool6 --type Plasma/Applet -i "$archive"
+          test -f "$XDG_DATA_HOME/plasma/plasmoids/org.denamiel.meteo/contents/ui/ZoneData.js"
+          test -f "$XDG_DATA_HOME/plasma/plasmoids/org.denamiel.meteo/contents/locale/fr/LC_MESSAGES/plasma_applet_org.denamiel.meteo.mo"
+          mv package source-package
+          cp -a "$XDG_DATA_HOME/plasma/plasmoids/org.denamiel.meteo" package
+          test -z "$(find package -type f -name '*.so*' -print)"
+          ! grep -R -F 'import org.denamiel.meteolocation' package/contents/ui
+          kpackagetool6 --type Plasma/Applet -r org.denamiel.meteo
+          test ! -d "$XDG_DATA_HOME/plasma/plasmoids/org.denamiel.meteo"
+          echo METEO_PORTABLE_MULTIDISTRO_INSTALL_OK
+      - name: Qualifier les deux langues et les sept choix de panneau
+        shell: bash
+        run: |
+          LANG=fr_FR.UTF-8 LC_ALL=fr_FR.UTF-8 LANGUAGE=fr bash tests/test_sunrise_viewer.sh
+          LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en bash tests/test_sunrise_viewer.sh
+      - name: Vérifier le verre dépoli
+        run: LANG=fr_FR.UTF-8 LC_ALL=fr_FR.UTF-8 LANGUAGE=fr bash tests/test_plasma_viewer_glass.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-${{ matrix.distro }}
+          path: panel-captures/*.png
+          if-no-files-found: warn
