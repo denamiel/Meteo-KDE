@@ -43,3 +43,7 @@ La recherche est locale : Un catalogue commun aux éditions Windows et KDE conti
 Sources et licences : `package/contents/locations/LICENSE-GEONAMES.txt`, `LICENSE-COMMUNES.txt`.
 
 La base commune, issue du MSIX Windows 0.1.6 construit le 29 décembre 2026 ([run 52546297588](https://github.com/denamiel/Meteo-KDE/actions/runs/52546297588)), est archivée en dix segments dans `location-data/world/` et vérifiée par SHA-256 (`350a1f5bae71a849ecabbdaee7358ba2b0d4478071ccd0a84b3165795a2991f4`). `tools/assemble-places.py` assemble exactement le même fichier que Windows, sans télécharger de données lors de la construction RPM. Les futures éditions doivent épingler le même instantané et le mettre à jour ensemble. Le module natif Qt 6 rend la recherche asynchrone et n’utilise pas d’API de recherche en ligne.
+
+### Affichage dans le panneau Plasma
+
+Le plasmoïde placé directement dans une barre des tâches horizontale affiche par défaut l’icône météo, le nom du lieu et la température. Dans ses paramètres, section **Barre des tâches**, sélectionnez indépendamment les trois informations ; au moins une reste affichée. Les réglages de la carte détaillée (sur le bureau ou dans la fenêtre contextuelle) sont indépendants. L’option Décimales s’applique également à la température du panneau. Un panneau vertical dispose les informations en pile, avec un nom éventuellement abrégé selon la largeur. Dans une zone de notification qui impose une taille d’icône fixe, privilégiez l’ajout direct au panneau pour afficher le texte.

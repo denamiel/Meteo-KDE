@@ -12,6 +12,9 @@
     <entry name="showTitle" type="Bool"><default>true</default></entry>
     <entry name="showForecast" type="Bool"><default>true</default></entry>
     <entry name="showDecimals" type="Bool"><default>true</default></entry>
+    <entry name="showPanelIcon" type="Bool"><default>true</default></entry>
+    <entry name="showPanelPlace" type="Bool"><default>true</default></entry>
+    <entry name="showPanelTemperature" type="Bool"><default>true</default></entry>
     <entry name="showDaylight" type="Bool"><default>true</default></entry>
     <entry name="backgroundMode" type="Int"><default>0</default></entry>
     <entry name="blurStrength" type="Int"><default>65</default></entry>

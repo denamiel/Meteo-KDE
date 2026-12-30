@@ -120,7 +120,47 @@ PlasmoidItem {
                     if(qaSettings) qaSettings.destroy()
                     qaSettings=null;phase=3
                 }
-            } else { console.info("METEO_KDE_SMOKE hourly",root.forecast.hourly.length);stop() }
+            } else if(phase===3) {
+                console.info("METEO_KDE_SMOKE hourly",root.forecast.hourly.length)
+                if(Plasmoid.formFactor!==PlasmaCore.Types.Horizontal) { stop(); return }
+                root.expanded=false
+                Plasmoid.configuration.place="Conflans"
+                Plasmoid.configuration.showDecimals=false
+                phase=4
+            } else if(phase>=4 && phase<=17) {
+                // All seven non-empty combinations, with a layout turn after every change.
+                var mode=Math.floor((phase-4)/2)+1
+                if(phase%2===0) {
+                    Plasmoid.configuration.showPanelIcon=!!(mode&1)
+                    Plasmoid.configuration.showPanelPlace=!!(mode&2)
+                    Plasmoid.configuration.showPanelTemperature=!!(mode&4)
+                } else {
+                    var mini=root.compactRepresentationItem
+                    if(mini && mini.visible && mini.compactIconVisible===!!(mode&1)
+                        && mini.compactPlaceVisible===!!(mode&2) && mini.compactTemperatureVisible===!!(mode&4)
+                        && mini.compactPlaceText==="Conflans" && mini.compactTemperatureText===root.temp(root.forecast.temperature)
+                        && mini.compactTextFits && mini.width>=mini.implicitWidth-1)
+                        console.info("METEO_KDE_SMOKE compact combination",mode,mini.width,mini.height,mini.compactPlaceText,mini.compactTemperatureText)
+                    else console.error("METEO_KDE_SMOKE compact échoué",mode,mini ? mini.width : -1,mini ? mini.implicitWidth : -1)
+                }
+                phase++
+            } else if(phase===18) {
+                Plasmoid.configuration.showPanelIcon=false
+                Plasmoid.configuration.showPanelPlace=false
+                Plasmoid.configuration.showPanelTemperature=false
+                phase=19
+            } else if(phase===19) {
+                var min=root.compactRepresentationItem
+                if(min && min.compactIconVisible && !min.compactPlaceVisible && !min.compactTemperatureVisible) console.info("METEO_KDE_SMOKE compact fallback")
+                else console.error("METEO_KDE_SMOKE compact fallback échoué")
+                Plasmoid.configuration.showPanelIcon=true
+                Plasmoid.configuration.showPanelPlace=true
+                Plasmoid.configuration.showPanelTemperature=true
+                phase=20
+            } else {
+                console.info("METEO_KDE_SMOKE compact finished")
+                stop()
+            }
         }
     }
     component WeatherIcon: Item {
@@ -132,15 +172,72 @@ PlasmoidItem {
         Kirigami.Icon { anchors.fill:parent; source:"weather-none-available"; visible:!img.visible }
     }
     compactRepresentation: MouseArea {
-        implicitWidth: Kirigami.Units.gridUnit * 4
-        implicitHeight: Kirigami.Units.gridUnit * 2
-        onClicked:root.expanded=!root.expanded
-        Accessible.name:root.toolTipSubText
-        Accessible.role:Accessible.Button
-        RowLayout {
-            anchors.fill:parent;spacing:Kirigami.Units.smallSpacing
-            WeatherIcon { extent:Math.max(Kirigami.Units.iconSizes.small,Math.min(parent.height,Kirigami.Units.iconSizes.medium));symbol:root.forecast?root.forecast.symbol:"unknown";Layout.alignment:Qt.AlignVCenter }
-            PC.Label { visible:parent.width>Kirigami.Units.gridUnit*2; text:root.forecast?root.degree(root.forecast.temperature):"—";Layout.fillWidth:true;elide:Text.ElideRight }
+        id: compact
+        readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        // At least one item remains visible even if a manually edited configuration disables all three.
+        readonly property bool panelIcon: Plasmoid.configuration.showPanelIcon ||
+            (!Plasmoid.configuration.showPanelPlace && !Plasmoid.configuration.showPanelTemperature)
+        readonly property bool panelPlace: Plasmoid.configuration.showPanelPlace
+        readonly property bool panelTemperature: Plasmoid.configuration.showPanelTemperature
+        readonly property bool compactIconVisible: panelWeatherIcon.visible
+        readonly property bool compactPlaceVisible: panelLocation.visible
+        readonly property bool compactTemperatureVisible: panelDegrees.visible
+        readonly property string compactPlaceText: panelLocation.text
+        readonly property string compactTemperatureText: panelDegrees.text
+        readonly property bool compactTextFits: (!panelPlace || (!panelLocation.truncated && panelLocation.contentWidth <= panelLocation.width+1))
+            && (!panelTemperature || (!panelDegrees.truncated && panelDegrees.contentWidth <= panelDegrees.width+1))
+        implicitWidth: panelContent.implicitWidth
+        implicitHeight: panelContent.implicitHeight
+        // Plasma uses these hints, not just the implicit size, to allocate a panel applet.
+        Layout.minimumWidth: vertical ? 0 : implicitWidth
+        Layout.preferredWidth: implicitWidth
+        Layout.maximumWidth: vertical ? Infinity : implicitWidth
+        Layout.minimumHeight: vertical ? implicitHeight : 0
+        Layout.preferredHeight: implicitHeight
+        Layout.maximumHeight: vertical ? implicitHeight : Infinity
+        onClicked: root.expanded = !root.expanded
+        Accessible.name: root.toolTipMainText + " · " + root.toolTipSubText
+        Accessible.role: Accessible.Button
+        GridLayout {
+            id: panelContent
+            columns: compact.vertical ? 1 : 3
+            columnSpacing: Kirigami.Units.smallSpacing
+            rowSpacing: Kirigami.Units.smallSpacing
+            anchors.centerIn: parent
+            width: Math.min(parent.width, implicitWidth)
+            height: Math.min(parent.height, implicitHeight)
+            WeatherIcon {
+                id: panelWeatherIcon
+                visible: compact.panelIcon
+                extent: Math.max(1, Math.min(Kirigami.Units.iconSizes.medium,
+                        compact.vertical ? (compact.width || Kirigami.Units.iconSizes.medium)
+                                         : (compact.height || Kirigami.Units.iconSizes.medium)))
+                symbol: root.forecast ? root.forecast.symbol : "unknown"
+                Layout.preferredWidth: extent
+                Layout.preferredHeight: extent
+                Layout.alignment: Qt.AlignCenter
+            }
+            PC.Label {
+                id: panelLocation
+                visible: compact.panelPlace
+                text: root.toolTipMainText
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: Math.min(implicitWidth, Kirigami.Units.gridUnit * 12)
+                Layout.alignment: Qt.AlignVCenter
+                horizontalAlignment: compact.vertical ? Text.AlignHCenter : Text.AlignLeft
+            }
+            PC.Label {
+                id: panelDegrees
+                visible: compact.panelTemperature
+                text: root.forecast ? (compact.vertical ? root.degree(root.forecast.temperature) : root.temp(root.forecast.temperature)) : "—"
+                Layout.fillWidth: compact.vertical
+                Layout.minimumWidth: compact.vertical ? 0 : implicitWidth
+                Layout.alignment: Qt.AlignVCenter
+                horizontalAlignment: compact.vertical ? Text.AlignHCenter : Text.AlignLeft
+            }
         }
     }
     component DetailRow: RowLayout {

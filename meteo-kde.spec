@@ -1,7 +1,7 @@
 %global commit c015412eac734507e6363677f1c3df45fe4bf0c7
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.12.rc12%{?dist}
+Release:        0.13.rc13%{?dist}
 Summary:        Mirivue Météo - plasmoïde météo autonome pour KDE Plasma 6
 License:        MIT AND CC-BY-4.0 AND etalab-2.0
 URL:            https://github.com/denamiel/Meteo-KDE
@@ -73,6 +73,11 @@ for form in planar horizontal; do
     grep -F 'METEO_KDE_SMOKE daylight' "widget-$form.log"
     grep -E 'METEO_KDE_SMOKE sunrise sunset [0-9]+ h [0-9]{2} \(de [0-9]{2}:[0-9]{2} à [0-9]{2}:[0-9]{2}\)' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE blur percentage' "widget-$form.log"
+    if [[ "$form" == horizontal ]]; then
+        for mode in {1..7}; do grep -F "METEO_KDE_SMOKE compact combination $mode " "widget-$form.log"; done
+        grep -F 'METEO_KDE_SMOKE compact finished' "widget-$form.log"
+        if grep -E 'METEO_KDE_SMOKE compact.*échoué' "widget-$form.log"; then exit 1; fi
+    fi
     for icon in pressure humidity wind daylight; do
         grep -F "METEO_KDE_SMOKE detail $icon" "widget-$form.log"
     done
@@ -88,6 +93,8 @@ done
 %{_datadir}/applications/org.denamiel.meteo-location.desktop
 %{_libdir}/qt6/qml/org/denamiel/meteolocation/
 %changelog
+* Wed Dec 30 2026 Meteo KDE contributors - 0.1.0-0.13.rc13
+- Affichage permanent et configurable dans le panneau Plasma (icône, lieu, température).
 * Wed Dec 30 2026 Meteo KDE contributors - 0.1.0-0.12.rc12
 - Catalogue partagé Windows/KDE de 308 278 lieux, incluant quartiers, hameaux et communes de rattachement.
 - Recherche et attribution géographique vérifiées sur Conflans et Sainte-Clotilde ; réglages existants conservés.
