@@ -1,7 +1,7 @@
-%global commit dc1fb12f50a6440308054b40be546dcace4410ac
+%global commit c015412eac734507e6363677f1c3df45fe4bf0c7
 Name:           meteo-kde
 Version:        0.1.0
-Release:        0.11.rc11%{?dist}
+Release:        0.12.rc12%{?dist}
 Summary:        Mirivue Météo - plasmoïde météo autonome pour KDE Plasma 6
 License:        MIT AND CC-BY-4.0 AND etalab-2.0
 URL:            https://github.com/denamiel/Meteo-KDE
@@ -66,6 +66,7 @@ for form in planar horizontal; do
     grep -F 'METEO_KDE_SMOKE view' "widget-$form.log"
     grep -E 'METEO_KDE_SMOKE configuration$' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE location search and selection' "widget-$form.log"
+    grep -F 'METEO_KDE_SMOKE shared catalogue Conflans' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE cache' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE hourly 6' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE decimals' "widget-$form.log"
@@ -87,6 +88,9 @@ done
 %{_datadir}/applications/org.denamiel.meteo-location.desktop
 %{_libdir}/qt6/qml/org/denamiel/meteolocation/
 %changelog
+* Wed Dec 30 2026 Meteo KDE contributors - 0.1.0-0.12.rc12
+- Catalogue partagé Windows/KDE de 308 278 lieux, incluant quartiers, hameaux et communes de rattachement.
+- Recherche et attribution géographique vérifiées sur Conflans et Sainte-Clotilde ; réglages existants conservés.
 * Tue Dec 29 2026 Meteo KDE contributors - 0.1.0-0.11.rc11
 - Recherche locale de villes et communes, géolocalisation facultative et fuseau horaire du lieu.
 - Migration du paquet vers le module Qt natif, sans changement d'identifiant ni des réglages.
