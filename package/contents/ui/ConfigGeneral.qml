@@ -2,15 +2,16 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
-import org.denamiel.meteolocation 1.0
+import "PortableClock.js" as Clock
 Kirigami.FormLayout {
     id: config
-    property string cfg_timeZone: ""
+    property alias cfg_timeZone: zone.text
+    property bool demo: false
     property alias cfg_autoAltitude: automaticAlt.checked
     property string locationMessage: ""
-    LocationBackend {
+    PortableLocator {
         id: locator
-        world: Qt.resolvedUrl("../locations/places.tsv.gz")
+        demo: config.demo
         onLocationReady: function(position) {
             config.selectPlace(position)
             config.locationMessage = position.accuracy >= 0 ? "Position détectée · précision estimée " + Math.round(position.accuracy) + " m. Vérifie avant d’appliquer." : "Position détectée. Vérifie avant d’appliquer."
@@ -26,22 +27,27 @@ Kirigami.FormLayout {
         if(row.altitudeKnown) alt.value = row.altitude
         cfg_timeZone=row.timeZone || ""
     }
-    function searchPlace(text) { search.text=text; searchDelay.stop(); locator.search(text) }
+    function searchPlace(text) { search.text=text; locator.search(text) }
     readonly property var locationResults: locator.results
     readonly property bool locationSearching: locator.searching
-    Timer { id: searchDelay; interval: 300; onTriggered: locator.search(search.text) }
-    QQC2.TextField {
-        id: search; Kirigami.FormData.label: "Rechercher un lieu :"; placeholderText: "Ville, quartier, département ou code INSEE"; maximumLength:100; Layout.fillWidth:true
-        onTextChanged: { locationMessage=""; searchDelay.restart() }
+    RowLayout {
+        Layout.fillWidth:true
+        Kirigami.FormData.label: "Rechercher un lieu :"
+        QQC2.TextField {
+            id: search; placeholderText:"Ville, quartier, code postal"; maximumLength:100; Layout.fillWidth:true
+            onTextChanged: { locationMessage=""; locator.clearSearch() }
+            onAccepted: if(text.trim().length>=2 && !locator.searching) locator.search(text)
+        }
+        QQC2.Button {text:"Rechercher";enabled:search.text.trim().length>=2 && !locator.searching;onClicked:locator.search(search.text)}
     }
     RowLayout {
-        Layout.fillWidth:true; visible: search.text.trim().length >= 2 && locator.results.length > 0 && !locator.searching && !searchDelay.running
-        QQC2.ComboBox { id: matches; Layout.fillWidth:true; model: locator.results; textRole: "label"; Accessible.name: "Résultats de la recherche" }
-        QQC2.Button { text:"Choisir"; enabled:matches.currentIndex>=0; onClicked: config.selectPlace(locator.results[matches.currentIndex]) }
+        Layout.fillWidth:true; visible: locator.results.length>0 && !locator.searching
+        QQC2.ComboBox {id:matches;Layout.fillWidth:true;model:locator.results;textRole:"label";Accessible.name:"Résultats de la recherche"}
+        QQC2.Button {text:"Choisir";enabled:matches.currentIndex>=0;onClicked:config.selectPlace(locator.results[matches.currentIndex])}
     }
-    QQC2.Label { visible: searchDelay.running || locator.searching || locator.searchMessage.length>0; text:searchDelay.running || locator.searching ? "Recherche hors ligne…" : locator.searchMessage; wrapMode:Text.Wrap; Layout.fillWidth:true; Layout.preferredWidth:Kirigami.Units.gridUnit*20 }
+    QQC2.Label {visible:locator.searching || locator.searchMessage.length>0;text:locator.searching?"Recherche en ligne…":locator.searchMessage;wrapMode:Text.Wrap;Layout.fillWidth:true;Layout.preferredWidth:Kirigami.Units.gridUnit*20}
     QQC2.Button { text: locator.locating?"Annuler la localisation":"Me localiser"; onClicked: { if(locator.locating) {locator.cancelLocation();locationMessage="Localisation annulée."} else {locationMessage="Recherche via GeoClue…"; locator.locate()} } }
-    QQC2.Label { text:"La recherche de ville est hors ligne. « Me localiser » sollicite ponctuellement GeoClue, qui peut utiliser le réseau selon sa configuration. Aucun suivi permanent. Les coordonnées ne sont utilisées pour les prévisions qu’après application des réglages."; wrapMode:Text.Wrap; Layout.fillWidth:true; Layout.preferredWidth:Kirigami.Units.gridUnit*20 }
+    QQC2.Label { text:"La recherche envoie uniquement le lieu saisi à Open-Meteo lorsque tu cliques sur Rechercher. « Me localiser » sollicite ponctuellement GeoClue. Aucun suivi permanent. Les coordonnées choisies sont conservées localement ; les prévisions restent indépendantes du service de recherche."; wrapMode:Text.Wrap; Layout.fillWidth:true; Layout.preferredWidth:Kirigami.Units.gridUnit*20 }
     QQC2.Label { visible: locationMessage.length>0; text: locationMessage; wrapMode:Text.Wrap; Layout.fillWidth:true; Layout.preferredWidth:Kirigami.Units.gridUnit*20 }
     property alias cfg_place: place.text
     property alias cfg_latitude: lat.text
@@ -67,7 +73,8 @@ Kirigami.FormLayout {
     }
     QQC2.SpinBox { id: alt; Kirigami.FormData.label: "Altitude (m) :"; from: -400; to: 9000; editable: true; enabled: !automaticAlt.checked }
     QQC2.CheckBox { id: automaticAlt; text:"Altitude automatique (MET Norway)" }
-    QQC2.Label { Kirigami.FormData.label:"Fuseau horaire :"; text:config.cfg_timeZone || "Ordinateur"; wrapMode:Text.Wrap; Layout.fillWidth:true; Layout.preferredWidth:Kirigami.Units.gridUnit*20 }
+    QQC2.TextField { id:zone; Kirigami.FormData.label:"Fuseau horaire :"; placeholderText:"Ordinateur (par défaut)"; maximumLength:100; Layout.fillWidth:true }
+    QQC2.Label {visible:zone.text.length>0 && !Clock.known(zone.text);text:"Fuseau inconnu : le fuseau de l’ordinateur sera utilisé.";wrapMode:Text.Wrap;Layout.fillWidth:true;Layout.preferredWidth:Kirigami.Units.gridUnit*20}
     QQC2.CheckBox { id: title; text: "Afficher le nom du lieu" }
     QQC2.CheckBox { id: details; text: "Afficher pression, humidité et vent" }
     QQC2.CheckBox { id: forecast; text: "Afficher les prévisions" }
@@ -101,7 +108,7 @@ Kirigami.FormLayout {
     QQC2.Label {
         Kirigami.FormData.label: "Source des prévisions :"
         textFormat: Text.RichText
-        text: "Données de l’Institut météorologique norvégien (<a href=\"https://api.met.no/weatherapi/locationforecast/2.0/documentation\">MET Norway</a>), sous licence <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>. Les données sont agrégées par jour ; la durée astronomique du jour est calculée localement. Recherche de lieux : <a href=\"https://www.geonames.org/\">GeoNames</a> (CC BY 4.0) et <a href=\"https://geo.api.gouv.fr/decoupage-administratif\">API Géo</a> (Licence Ouverte 2.0)."
+        text: "Données de l’Institut météorologique norvégien (<a href=\"https://api.met.no/weatherapi/locationforecast/2.0/documentation\">MET Norway</a>), sous licence <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>. Les données sont agrégées par jour ; la durée astronomique du jour est calculée localement. Recherche de lieux : <a href=\"https://open-meteo.com/en/docs/geocoding-api\">Open-Meteo</a> / <a href=\"https://www.geonames.org/\">GeoNames</a> (CC BY 4.0, service non commercial)."
         onLinkActivated: link => Qt.openUrlExternally(link)
         wrapMode: Text.Wrap
         Layout.preferredWidth: Kirigami.Units.gridUnit * 20

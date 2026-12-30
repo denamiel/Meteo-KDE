@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.LocalStorage as Storage
-import org.denamiel.meteolocation 1.0
+import "PortableClock.js" as Clock
 import "WeatherData.js" as Data
 
 Item {
@@ -10,8 +10,7 @@ Item {
     property int altitude: 340
     property bool autoAltitude: false
     property string timeZone: ""
-    LocationBackend { id: clockBackend }
-    function localParts(ms) { return clockBackend.localParts(ms,timeZone) }
+    function localParts(ms) { return Clock.parts(ms,timeZone) }
     property var weather: null
     property bool busy: false
     property string message: "Chargement…"

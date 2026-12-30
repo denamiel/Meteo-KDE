@@ -64,7 +64,7 @@ PlasmoidItem {
         id:qaTimer; interval:500; repeat:true; property int phase:0; property var qaSettings:null; property int attempts:0
         onTriggered: {
             if(phase===0) {
-                var object=settingsPage.createObject(root,{visible:false})
+                var object=settingsPage.createObject(root,{visible:false,demo:true})
                 if(object) {
                     object.cfg_place="Essai"; object.cfg_latitude="45.68"; object.cfg_longitude="6.39"; object.cfg_altitude=340
                     object.cfg_showDetails=true; object.cfg_showTitle=false; object.cfg_showForecast=true; object.cfg_showDecimals=false; object.cfg_showDaylight=true; object.cfg_backgroundMode=2; object.cfg_blurStrength=55
@@ -90,7 +90,7 @@ PlasmoidItem {
                         Plasmoid.configuration.showDecimals=true
                         if(rounded==="9°" && root.degree(8.7)==="8,7°") console.info("METEO_KDE_SMOKE decimals")
                     }
-                    qaSettings=object; object.searchPlace("Albertville 73")
+                    qaSettings=object; object.searchPlace("Albertville")
                 } else console.error("METEO_KDE_SMOKE configuration impossible")
                 if(fullRepresentationItem && /^\d+ h \d{2} \(de \d{2}:\d{2} à \d{2}:\d{2}\)$/.test(fullRepresentationItem.solarLabel) && fullRepresentationItem.solarFits)
                     console.info("METEO_KDE_SMOKE sunrise sunset",fullRepresentationItem.solarLabel)
@@ -102,10 +102,10 @@ PlasmoidItem {
                 if(qaSettings && !qaSettings.locationSearching && qaSettings.locationResults.length>0) {
                     var found=qaSettings.locationResults[0]
                     qaSettings.selectPlace(found)
-                    if(found.label.indexOf("Savoie (73)")>=0 && qaSettings.cfg_place==="Albertville" && qaSettings.cfg_timeZone==="Europe/Paris" && qaSettings.cfg_autoAltitude && +qaSettings.cfg_latitude>45 && +qaSettings.cfg_longitude>6)
+                    if(found.label.indexOf("Savoie")>=0 && qaSettings.cfg_place==="Albertville" && qaSettings.cfg_timeZone==="Europe/Paris" && !qaSettings.cfg_autoAltitude && qaSettings.cfg_altitude===346 && +qaSettings.cfg_latitude>45 && +qaSettings.cfg_longitude>6)
                         console.info("METEO_KDE_SMOKE location search and selection")
                     else console.error("METEO_KDE_SMOKE location search échoué")
-                    attempts=0; qaSettings.searchPlace("Conflans Albertville"); phase=2
+                    attempts=0; qaSettings.searchPlace("Conflans"); phase=2
                 } else if(++attempts>25) {
                     console.error("METEO_KDE_SMOKE location search échoué")
                     if(qaSettings) qaSettings.destroy()
@@ -114,7 +114,7 @@ PlasmoidItem {
             } else if(phase===2) {
                 if(qaSettings && !qaSettings.locationSearching && qaSettings.locationResults.length>0) {
                     var found=qaSettings.locationResults[0]; qaSettings.selectPlace(found)
-                    if(found.parent==="Albertville" && found.code==="73011" && qaSettings.cfg_place==="Conflans" && qaSettings.cfg_latitude==="45.6669" && qaSettings.cfg_longitude==="6.3978" && qaSettings.cfg_timeZone==="Europe/Paris")
+                    if(found.parent==="Albertville" && qaSettings.cfg_altitude===337 && qaSettings.cfg_place==="Conflans" && qaSettings.cfg_latitude==="45.6669" && qaSettings.cfg_longitude==="6.3978" && qaSettings.cfg_timeZone==="Europe/Paris")
                         console.info("METEO_KDE_SMOKE shared catalogue Conflans")
                     else console.error("METEO_KDE_SMOKE shared catalogue échoué")
                     qaSettings.destroy();qaSettings=null;phase=3
