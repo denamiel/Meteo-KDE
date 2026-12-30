@@ -102,11 +102,23 @@ PlasmoidItem {
                     if(found.label.indexOf("Savoie (73)")>=0 && qaSettings.cfg_place==="Albertville" && qaSettings.cfg_timeZone==="Europe/Paris" && qaSettings.cfg_autoAltitude && +qaSettings.cfg_latitude>45 && +qaSettings.cfg_longitude>6)
                         console.info("METEO_KDE_SMOKE location search and selection")
                     else console.error("METEO_KDE_SMOKE location search échoué")
-                    qaSettings.destroy();qaSettings=null;phase=2
+                    attempts=0; qaSettings.searchPlace("Conflans Albertville"); phase=2
                 } else if(++attempts>25) {
                     console.error("METEO_KDE_SMOKE location search échoué")
                     if(qaSettings) qaSettings.destroy()
-                    qaSettings=null;phase=2
+                    qaSettings=null;phase=3
+                }
+            } else if(phase===2) {
+                if(qaSettings && !qaSettings.locationSearching && qaSettings.locationResults.length>0) {
+                    var found=qaSettings.locationResults[0]; qaSettings.selectPlace(found)
+                    if(found.parent==="Albertville" && found.code==="73011" && qaSettings.cfg_place==="Conflans" && qaSettings.cfg_latitude==="45.6669" && qaSettings.cfg_longitude==="6.3978" && qaSettings.cfg_timeZone==="Europe/Paris")
+                        console.info("METEO_KDE_SMOKE shared catalogue Conflans")
+                    else console.error("METEO_KDE_SMOKE shared catalogue échoué")
+                    qaSettings.destroy();qaSettings=null;phase=3
+                } else if(++attempts>25) {
+                    console.error("METEO_KDE_SMOKE shared catalogue échoué")
+                    if(qaSettings) qaSettings.destroy()
+                    qaSettings=null;phase=3
                 }
             } else { console.info("METEO_KDE_SMOKE hourly",root.forecast.hourly.length);stop() }
         }

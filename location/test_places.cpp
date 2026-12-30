@@ -5,12 +5,12 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 
-static QUrl world, france;
+static QUrl world;
 class TestPlaces : public QObject {
     Q_OBJECT
 private slots:
     void albertville() {
-        auto r=Places::search(world,france,QStringLiteral("Albertville"));
+        auto r=Places::search(world,QStringLiteral("Albertville"));
         QVERIFY(r.ok);
         QVERIFY(r.items.size()>=3);
         auto a=r.items.first().toMap();
@@ -18,36 +18,61 @@ private slots:
         QVERIFY(a["label"].toString().contains(QStringLiteral("Savoie (73)")));
         QCOMPARE(a["timeZone"].toString(),QStringLiteral("Europe/Paris"));
         QVERIFY(!a["altitudeKnown"].toBool());
-        QCOMPARE(Places::search(world,france,QStringLiteral("Albertville 73")).items.size(),1);
+        QCOMPARE(Places::search(world,QStringLiteral("Albertville 73")).items.first().toMap()["name"].toString(),QStringLiteral("Albertville"));
     }
     void homonyms() {
-        auto r=Places::search(world,france,QStringLiteral("Saint Aubin"));
+        auto r=Places::search(world,QStringLiteral("Saint Aubin"));
         QVERIFY(r.ok); QVERIFY(r.items.size()>4);
-        auto r2=Places::search(world,france,QStringLiteral("Saint Aubin 91"));
+        auto r2=Places::search(world,QStringLiteral("Saint Aubin 91"));
         QVERIFY(r2.ok); QVERIFY(!r2.items.isEmpty());
         QVERIFY(r2.items.first().toMap()["label"].toString().contains(QStringLiteral("91")));
-        auto r3=Places::search(world,france,QStringLiteral("L Abergement Clemenciat"));
+        auto r3=Places::search(world,QStringLiteral("L Abergement Clemenciat"));
         QVERIFY(r3.ok); QVERIFY(!r3.items.isEmpty());
         QCOMPARE(r3.items.first().toMap()["name"].toString(),QStringLiteral("L'Abergement-Clémenciat"));
-        auto r4=Places::search(world,france,QStringLiteral("Saint Denis Reunion"));
+        auto r4=Places::search(world,QStringLiteral("Saint Denis Reunion"));
         QVERIFY(r4.ok); QVERIFY(!r4.items.isEmpty());
         QCOMPARE(r4.items.first().toMap()["timeZone"].toString(),QStringLiteral("Indian/Reunion"));
     }
+    void localities() {
+        QElapsedTimer timer; timer.start();
+        for(const QString &query : {QStringLiteral("Conflans 73"),QStringLiteral("Conflans Albertville"),QStringLiteral("Albertville Conflans")}) {
+            auto r=Places::search(world,query);
+            QVERIFY(r.ok); QVERIFY(!r.items.isEmpty());
+            auto a=r.items.first().toMap();
+            QCOMPARE(a["name"].toString(),QStringLiteral("Conflans"));
+            QCOMPARE(a["parent"].toString(),QStringLiteral("Albertville"));
+            QCOMPARE(a["code"].toString(),QStringLiteral("73011"));
+            QCOMPARE(a["lat"].toString(),QStringLiteral("45.6669"));
+            QCOMPARE(a["lon"].toString(),QStringLiteral("6.3978"));
+            QCOMPARE(a["timeZone"].toString(),QStringLiteral("Europe/Paris"));
+            QVERIFY(a["locality"].toBool());
+            QVERIFY(a["label"].toString().contains(QStringLiteral("Savoie (73)")));
+        }
+        auto r=Places::search(world,QStringLiteral("Sainte Clotilde Saint Denis"));
+        QVERIFY(r.ok); QVERIFY(!r.items.isEmpty());
+        auto a=r.items.first().toMap();
+        QCOMPARE(a["name"].toString(),QStringLiteral("Sainte-Clotilde"));
+        QCOMPARE(a["parent"].toString(),QStringLiteral("Saint-Denis"));
+        QCOMPARE(a["lat"].toString(),QStringLiteral("-20.9043"));
+        QCOMPARE(a["lon"].toString(),QStringLiteral("55.4783"));
+        QCOMPARE(a["timeZone"].toString(),QStringLiteral("Indian/Reunion"));
+        qInfo()<<"CATALOGUE_PARTAGE localités, recherche et coordonnées validées en"<<timer.elapsed()<<"ms pour 4 requêtes";
+    }
     void smallerTown() {
-        auto r=Places::search(world,france,QStringLiteral("Rochefourchat"));
+        auto r=Places::search(world,QStringLiteral("Rochefourchat"));
         QVERIFY(r.ok); QVERIFY(!r.items.isEmpty());
         QCOMPARE(r.items.first().toMap()["name"].toString(),QStringLiteral("Rochefourchat"));
     }
     void validation() {
-        QVERIFY(Places::search(world,france,QString()).items.isEmpty());
-        QVERIFY(Places::search(world,france,QStringLiteral("x")).items.isEmpty());
-        QVERIFY(Places::search(world,france,QStringLiteral("xxxxxxxxxxxxxx")).items.isEmpty());
-        QVERIFY(!Places::search(QUrl::fromLocalFile("/no-such-location-data"),france,QStringLiteral("Albertville")).ok);
-        QVERIFY(Places::search(world,france,QStringLiteral("saint")).items.size()<=30);
+        QVERIFY(Places::search(world,QString()).items.isEmpty());
+        QVERIFY(Places::search(world,QStringLiteral("x")).items.isEmpty());
+        QVERIFY(Places::search(world,QStringLiteral("xxxxxxxxxxxxxx")).items.isEmpty());
+        QVERIFY(!Places::search(QUrl::fromLocalFile("/no-such-location-data"),QStringLiteral("Albertville")).ok);
+        QVERIFY(Places::search(world,QStringLiteral("saint")).items.size()<=30);
     }
     void asynchronousSearch() {
         LocationBackend backend;
-        backend.setWorld(world); backend.setFrance(france);
+        backend.setWorld(world);
         QVERIFY(!backend.locating()); // construction never requests position
         backend.search(QStringLiteral("Albertville"));
         backend.search(QStringLiteral("Rochefourchat"));
@@ -78,7 +103,7 @@ private slots:
 int main(int argc,char **argv) {
     QCoreApplication app(argc,argv);
     if(argc!=2) return 2;
-    QDir dir(QString::fromLocal8Bit(argv[1])); world=QUrl::fromLocalFile(dir.absoluteFilePath("places.tsv.gz")); france=QUrl::fromLocalFile(dir.absoluteFilePath("communes-fr.tsv.gz"));
+    QDir dir(QString::fromLocal8Bit(argv[1])); world=QUrl::fromLocalFile(dir.absoluteFilePath("places.tsv.gz"));
     TestPlaces test;return QTest::qExec(&test,1,argv);
 }
 #include "test_places.moc"

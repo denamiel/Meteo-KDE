@@ -7,7 +7,7 @@
     "Category": "Environment and Weather",
     "Version": "0.1.0",
     "License": "MIT",
-    "Website": "https://github.com/denamiel/Meteo-KDE"
+    "Website": "https://github.com/denamiel/Mirivue-Meteo"
   },
   "KPackageStructure": "Plasma/Applet",
   "X-Plasma-API-Minimum-Version": "6.0"

@@ -11,7 +11,6 @@ Kirigami.FormLayout {
     LocationBackend {
         id: locator
         world: Qt.resolvedUrl("../locations/places.tsv.gz")
-        france: Qt.resolvedUrl("../locations/communes-fr.tsv.gz")
         onLocationReady: function(position) {
             config.selectPlace(position)
             config.locationMessage = position.accuracy >= 0 ? "Position détectée · précision estimée " + Math.round(position.accuracy) + " m. Vérifie avant d’appliquer." : "Position détectée. Vérifie avant d’appliquer."
@@ -32,7 +31,7 @@ Kirigami.FormLayout {
     readonly property bool locationSearching: locator.searching
     Timer { id: searchDelay; interval: 300; onTriggered: locator.search(search.text) }
     QQC2.TextField {
-        id: search; Kirigami.FormData.label: "Rechercher une ville :"; placeholderText: "Nom, département ou code INSEE"; maximumLength:100; Layout.fillWidth:true
+        id: search; Kirigami.FormData.label: "Rechercher un lieu :"; placeholderText: "Ville, quartier, département ou code INSEE"; maximumLength:100; Layout.fillWidth:true
         onTextChanged: { locationMessage=""; searchDelay.restart() }
     }
     RowLayout {
