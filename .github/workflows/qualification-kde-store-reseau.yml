@@ -1,0 +1,34 @@
+name: Mirivue Météo — recherche QML et erreurs réseau
+on:
+  push:
+    branches: [codex/kde-store-reseau]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  network:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    timeout-minutes: 12
+    steps:
+      - run: dnf -y install git plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth glibc-langpack-fr unzip
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code c0881e333bee40fbe1d941a636145deb9a0036bc HEAD -- package po tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-validation
+          run-id: 52841568716
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Tester le code de l'archive
+        run: |
+          archive="$(find candidate -name mirivue-meteo-portable.plasmoid -type f -print -quit)"
+          test -n "$archive"
+          sha256sum "$archive"
+          mv package source-package
+          mkdir package
+          unzip -q "$archive" -d package
+          bash tests/test_portable_network.sh
