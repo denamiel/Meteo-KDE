@@ -36,7 +36,7 @@ jobs:
           test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' meteo-kde)" = '0.1.0-0.12.rc12.fc45.x86_64'
           # Qualify the exact release spec and its pinned source; reject unrelated source changes.
           source=$(awk '/^%global commit / {print $3}' meteo-kde.spec)
-          test "$source" = '8d69ca3f7c372e964b13fcaf3bf7a6d3f2682bf2'
+          test "$source" = '2ecbf07dabc75cf08e0d70f6273e7c3e4bfbb120'
           git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code "$source" HEAD -- . ':!meteo-kde.spec' ':!.github/workflows/qualification-location.yml'
           git -c safe.directory="$GITHUB_WORKSPACE" archive --format=tar.gz --prefix="Meteo-KDE-$source/" "$source" > "$work/SOURCES/Meteo-KDE-$source.tar.gz"
           cp meteo-kde.spec "$work/candidate.spec"
