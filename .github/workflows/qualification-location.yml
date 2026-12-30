@@ -52,5 +52,7 @@ jobs:
           echo "Mise à niveau RC11 vers RC12, paquet et plugin natif vérifiés."
       - name: Régression des affichages Plasma avec module installé
         run: |
+          # These scripts copy the checkout's package tree; use the installed, hash-verified catalogue.
+          install -m 0644 /usr/share/plasma/plasmoids/org.denamiel.meteo/contents/locations/places.tsv.gz package/contents/locations/places.tsv.gz
           bash tests/test_sunrise_viewer.sh
           bash tests/test_plasma_viewer_glass.sh
