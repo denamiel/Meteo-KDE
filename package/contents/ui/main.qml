@@ -6,11 +6,12 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PC
 import org.kde.kirigami as Kirigami
 import "WeatherData.js" as Data
+import "PortableClock.js" as Clock
 
 PlasmoidItem {
     id: root
     readonly property bool english: i18n("en") !== "fr"
-    Plasmoid.icon: "meteo-kde"
+    Plasmoid.icon: Qt.resolvedUrl("../icons/mirivue-meteo.svg").toString()
     readonly property int backgroundMode: Plasmoid.configuration.backgroundMode
     readonly property Item wallpaperItem: {
         if (Plasmoid.formFactor !== PlasmaCore.Types.Planar || !Plasmoid.containment)
@@ -28,6 +29,8 @@ PlasmoidItem {
     toolTipSubText: provider.weather ? provider.weather.condition + " · " + root.temp(provider.weather.temperature) : provider.message
     property bool hourly: false
     property double dayClock: Date.now()
+    readonly property bool zoneFallback: !!provider.timeZone
+        && (!Clock.known(provider.timeZone) || !Clock.inRange(root.dayClock) || !Clock.inRange(root.dayClock + 7*86400000))
     readonly property int digits: Plasmoid.configuration.showDecimals ? 1 : 0
     readonly property var forecast: provider.weather
     function number(value,digits) { return value===null || value===undefined ? "—" : Number(value).toLocaleString(Qt.locale(),"f",digits) }
@@ -102,6 +105,14 @@ PlasmoidItem {
                 provider.put("qa",{body:JSON.stringify(provider.demoPayload),expires:Date.now()+3600000,modified:"",updated:Date.now(),retry:0})
                 if(provider.get("qa").body) console.info("METEO_KDE_SMOKE cache")
                 root.hourly=true;phase=1
+                var parisSpring=Clock.parts(Date.UTC(2026,2,29,1,0),"Europe/Paris")
+                var parisAutumn=Clock.parts(Date.UTC(2026,9,25,1,0),"Europe/Paris")
+                var reunion=Clock.parts(Date.UTC(2026,11,30,20,30),"Indian/Reunion")
+                if(parisSpring.hour===3 && parisAutumn.hour===2 && reunion.day===31 && reunion.hour===0 && reunion.minute===30 && Clock.version().length>0)
+                    console.info("METEO_PORTABLE_QML_TIMEZONES_OK",Clock.version())
+                else console.error("METEO_PORTABLE_QML_TIMEZONES_FAIL")
+                if(Plasmoid.icon.indexOf("/contents/icons/mirivue-meteo.svg")>=0)
+                    console.info("METEO_PORTABLE_BRAND_OK")
             } else if(phase===1) {
                 if(qaSettings && !qaSettings.locationSearching && qaSettings.locationResults.length>0) {
                     var found=qaSettings.locationResults[0]
@@ -360,6 +371,11 @@ PlasmoidItem {
             HoverHandler { id: sunHover }
             QQC2.ToolTip.visible:sunHover.hovered
             QQC2.ToolTip.text:i18n("Calculated sunrise and sunset in the selected location's time zone, or the computer's time zone if unknown, assuming an unobstructed horizon.")
+        }
+        PC.Label {
+            visible:root.zoneFallback
+            text:i18n("Time zone unavailable or out of date; using the computer's time zone.")
+            wrapMode:Text.WordWrap; Layout.fillWidth:true; opacity:.8
         }
         ColumnLayout {
             visible:Plasmoid.configuration.showForecast

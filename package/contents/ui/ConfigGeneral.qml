@@ -77,7 +77,15 @@ Kirigami.FormLayout {
     QQC2.SpinBox { id: alt; Kirigami.FormData.label: i18n("Elevation (m):"); from: -400; to: 9000; editable: true; enabled: !automaticAlt.checked }
     QQC2.CheckBox { id: automaticAlt; text:i18n("Automatic elevation (MET Norway)") }
     QQC2.TextField { id:zone; Kirigami.FormData.label:i18n("Time zone:"); placeholderText:i18n("Computer (default)"); maximumLength:100; Layout.fillWidth:true }
-    QQC2.Label {visible:zone.text.length>0 && !Clock.known(zone.text);text:i18n("Unknown time zone: the computer's time zone will be used.");wrapMode:Text.Wrap;Layout.fillWidth:true;Layout.preferredWidth:Kirigami.Units.gridUnit*20}
+    QQC2.Label {
+        visible:zone.text.length>0 && (!Clock.known(zone.text) || !Clock.inRange(Date.now()+7*86400000))
+        text:i18n("Time zone unavailable or out of date; using the computer's time zone.")
+        wrapMode:Text.Wrap;Layout.fillWidth:true;Layout.preferredWidth:Kirigami.Units.gridUnit*20
+    }
+    QQC2.Label {
+        text:i18n("IANA time zone data: %1. Keep the widget updated when time zone rules change.",Clock.version())
+        opacity:.75;wrapMode:Text.Wrap;Layout.fillWidth:true;Layout.preferredWidth:Kirigami.Units.gridUnit*20
+    }
     QQC2.CheckBox { id: title; text: i18n("Show place name") }
     QQC2.CheckBox { id: details; text: i18n("Show pressure, humidity and wind") }
     QQC2.CheckBox { id: forecast; text: i18n("Show forecasts") }

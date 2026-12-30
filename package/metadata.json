@@ -2,13 +2,13 @@
   "KPlugin": {
     "Id": "org.denamiel.meteo",
     "Name": "Mirivue Météo",
-    "Description": "Clean, standalone weather forecasts from MET Norway",
-    "Icon": "meteo-kde",
+    "Description": "Weather forecasts for the desktop and panel, with configurable place and temperature.",
+    "Icon": "weather-clouds",
     "Category": "Environment and Weather",
-    "Version": "0.1.0",
+    "Version": "0.2.0",
     "License": "MIT",
     "Website": "https://github.com/denamiel/Mirivue-Meteo",
-    "Description[fr]": "Prévisions météo sobres et autonomes, données MET Norway"
+    "Description[fr]": "Prévisions météo pour le bureau et la barre des tâches, lieu et température configurables."
   },
   "KPackageStructure": "Plasma/Applet",
   "X-Plasma-API-Minimum-Version": "6.0"

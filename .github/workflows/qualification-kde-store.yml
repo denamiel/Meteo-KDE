@@ -33,7 +33,14 @@ jobs:
           export XDG_CACHE_HOME="$(mktemp -d)"
           test -z "$(find package -type f -name '*.so*' -print)"
           ! grep -R -F 'import org.denamiel.meteolocation' package/contents/ui
+          # The Store variant uses the online place search, not the legacy bundled communes.
+          rm -rf package/contents/locations
+          install -D -m 0644 LICENSE package/contents/licenses/MIT.txt
+          test -f package/contents/icons/mirivue-meteo.svg
           (cd package && zip -qr ../mirivue-meteo-portable.plasmoid metadata.json contents)
+          unzip -l mirivue-meteo-portable.plasmoid | tee archive-list.txt
+          ! grep -F 'contents/locations/' archive-list.txt
+          sha256sum mirivue-meteo-portable.plasmoid
           kpackagetool6 --type Plasma/Applet -i mirivue-meteo-portable.plasmoid
           test -f "$XDG_DATA_HOME/plasma/plasmoids/org.denamiel.meteo/contents/ui/ZoneData.js"
           mv package source-package
@@ -48,6 +55,8 @@ jobs:
           LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en bash tests/test_sunrise_viewer.sh
       - name: Verre dépoli et mode logiciel
         run: LANG=fr_FR.UTF-8 LC_ALL=fr_FR.UTF-8 LANGUAGE=fr bash tests/test_plasma_viewer_glass.sh
+      - name: Tester recherche et prévisions par XHR réel sur serveur local
+        run: bash tests/test_portable_network.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

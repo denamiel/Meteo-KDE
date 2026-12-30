@@ -11,7 +11,10 @@ Item {
     property int altitude: 340
     property bool autoAltitude: false
     property string timeZone: ""
-    function localParts(ms) { return Clock.parts(ms,timeZone) }
+    function localParts(ms) {
+        var now=Date.now()
+        return Clock.inRange(now) && Clock.inRange(now+7*86400000) ? Clock.parts(ms,timeZone) : {}
+    }
     property var weather: null
     property bool busy: false
     property string message: i18n("Loading…")
@@ -107,7 +110,7 @@ Item {
         }
         try {
             xhr.open("GET","https://api.met.no/weatherapi/locationforecast/2.0/complete?"+key,true)
-            xhr.setRequestHeader("User-Agent","Meteo-KDE/0.1.0 (https://github.com/denamiel/Meteo-KDE)")
+            xhr.setRequestHeader("User-Agent","Mirivue-Meteo/0.2.0 (https://github.com/denamiel/Mirivue-Meteo)")
             xhr.setRequestHeader("Accept","application/json")
             if(original.modified && original.body) xhr.setRequestHeader("If-Modified-Since",original.modified)
             xhr.send();deadline.restart()

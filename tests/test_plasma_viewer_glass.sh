@@ -15,7 +15,7 @@ cp -a /usr/share/plasma/plasmoids/org.kde.desktopcontainment "$work/containment"
 python3 tests/prepare_viewer_glass.py "$work"
 kpackagetool6 --type Plasma/Applet -i "$work/containment"
 kpackagetool6 --type Plasma/Applet -i "$work/widget"
-install -Dpm 0644 data/meteo-kde.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/meteo-kde.svg"
+test -f "$work/widget/contents/icons/mirivue-meteo.svg"
 for render in opengl software; do
   if [[ "$render" == software ]]; then
     export QT_QUICK_BACKEND=software

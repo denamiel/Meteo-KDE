@@ -241,3 +241,9 @@ msgstr "Données de l’Institut météorologique norvégien (<a href=\"https://
 msgid "Places: <a href=\"https://open-meteo.com/en/docs/geocoding-api\">Open-Meteo</a> / <a href=\"https://www.geonames.org/\">GeoNames</a>"
 msgstr "Lieux : <a href=\"https://open-meteo.com/en/docs/geocoding-api\">Open-Meteo</a> / <a href=\"https://www.geonames.org/\">GeoNames</a>"
 
+
+msgid "Time zone unavailable or out of date; using the computer's time zone."
+msgstr "Fuseau horaire indisponible ou données périmées ; utilisation du fuseau de l’ordinateur."
+
+msgid "IANA time zone data: %1. Keep the widget updated when time zone rules change."
+msgstr "Données de fuseaux IANA : %1. Mettez à jour le widget si les règles horaires changent."

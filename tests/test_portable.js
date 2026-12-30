@@ -4,7 +4,13 @@ function load(name,context={}) {
     vm.runInContext(fs.readFileSync("package/contents/ui/"+name+".js","utf8").replace(/^\.(?:pragma|import).*$/gm,""),context)
     return context
 }
-const Geo=load("Geocoding"), Clock=load("PortableClock",{Data:load("ZoneData")})
+const ZoneData=load("ZoneData")
+const Geo=load("Geocoding"), Clock=load("PortableClock",{Data:ZoneData})
+assert.match(Clock.version(),/^\d{4}[a-z]+$/)
+assert.equal(Clock.inRange((ZoneData.start-1)*1000),false)
+assert.equal(Clock.inRange((ZoneData.end-1)*1000),false)
+assert.equal(Clock.inRange(Date.parse("2026-12-30T12:00:00Z")),true)
+assert.equal(Clock.parts((ZoneData.end-1)*1000,"Europe/Paris").year,undefined)
 const rows=Geo.parse({results:[{name:"Sainte-Clotilde",admin4:"Saint-Denis",admin2:"Réunion",latitude:-20.90429,longitude:55.47826,elevation:133,timezone:"Indian/Reunion"},{name:"invalid",latitude:91,longitude:0}]})
 assert.equal(rows.length,1);assert.equal(rows[0].lat,"-20.9043");assert.equal(rows[0].lon,"55.4783");assert.equal(rows[0].altitude,133);assert.match(rows[0].label,/Saint-Denis.*Réunion/)
 assert.equal(Geo.parse({results:[{name:"unknown",latitude:0,longitude:0} ]})[0].altitudeKnown,false)

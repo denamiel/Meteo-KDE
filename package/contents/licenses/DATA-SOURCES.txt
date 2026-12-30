@@ -1,0 +1,16 @@
+Mirivue Météo - data sources / sources de données
+
+Application code and brand icon: MIT, see MIT.txt.
+Weather symbols: see ../icons/LICENSE.
+Forecasts: Norwegian Meteorological Institute (MET Norway), CC BY 4.0.
+https://api.met.no/weatherapi/locationforecast/2.0/documentation
+https://creativecommons.org/licenses/by/4.0/
+Forecast summaries and daylight are calculated by Mirivue Météo.
+Place search: Open-Meteo Geocoding API using GeoNames (CC BY 4.0).
+https://open-meteo.com/en/docs/geocoding-api
+https://www.geonames.org/
+https://open-meteo.com/en/terms
+This free portable edition is for non-commercial use of the free service.
+IANA Time Zone Database (tzdb): public domain.
+https://www.iana.org/time-zones/tz-link
+ZoneData.js is a generated subset of timezone transitions from the Fedora build's tzdata release, with the version recorded in the file. The supported date range is 2024–2045, excluding the two-day boundary margin; rules may change before that range ends. Update the widget to obtain current data. No external timezone service is contacted.
