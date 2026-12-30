@@ -28,3 +28,11 @@ jobs:
         run: bash tests/test_sunrise_viewer.sh
       - name: Régression du verre dépoli et du mode logiciel
         run: bash tests/test_plasma_viewer_glass.sh
+
+      - name: Conserver captures du panneau (données de démonstration)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-panneau-meteo
+          path: panel-captures/*.png
+          if-no-files-found: warn

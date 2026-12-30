@@ -6,6 +6,15 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -a package "$work/widget"
 sed -i 's/<entry name="demoMode" type="Bool"><default>false/<entry name="demoMode" type="Bool"><default>true/' "$work/widget/contents/config/main.xml"
+# Capture the actual compact item, only in the temporary test copy.
+python3 - "$work/widget/contents/ui/main.qml" "$work/compact.png" <<'PY'
+import json, pathlib, sys
+p=pathlib.Path(sys.argv[1])
+s=p.read_text()
+needle='                console.info("METEO_KDE_SMOKE compact finished")'
+assert s.count(needle)==1
+p.write_text(s.replace(needle, '                root.compactRepresentationItem.grabToImage(result => console.info("METEO_KDE_SMOKE compact capture",result.saveToFile('+json.dumps(sys.argv[2])+')))\n'+needle))
+PY
 for entry in 'planar 350x480' 'planar 600x480' 'horizontal 600x480' 'horizontal 280x32'; do
     read -r form size <<< "$entry"
     export XDG_RUNTIME_DIR="$work/runtime-$form-$size" XDG_CONFIG_HOME="$work/config-$form-$size" XDG_CACHE_HOME="$work/cache-$form-$size" XDG_DATA_HOME="$work/data-$form-$size"
@@ -13,9 +22,14 @@ for entry in 'planar 350x480' 'planar 600x480' 'horizontal 600x480' 'horizontal 
     install -Dpm 0644 data/meteo-kde.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/meteo-kde.svg"
     log="$work/$form-$size.log"
     location=floating
+    containment=org.kde.desktopcontainment
     [[ "$form" != horizontal ]] || location=topedge
+    # The desktop containment gives the applet a fixed square when the viewer is tiny.
+    # Use the actual Plasma panel containment for the narrow panel test.
+    [[ "$size" != 280x32 ]] || containment=org.kde.panel
+    rm -f "$work/compact.png"
     set +e
-    timeout --kill-after=5s 25s xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- plasmoidviewer -a "$work/widget" -l "$location" -f "$form" -s "$size" > "$log" 2>&1
+    timeout --kill-after=5s 25s xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- plasmoidviewer -c "$containment" -a "$work/widget" -l "$location" -f "$form" -s "$size" > "$log" 2>&1
     rc=$?
     set -e
     cat "$log"
@@ -27,6 +41,12 @@ for entry in 'planar 350x480' 'planar 600x480' 'horizontal 600x480' 'horizontal 
         for mode in {1..7}; do grep -F "METEO_KDE_SMOKE compact combination $mode " "$log"; done
         grep -F 'METEO_KDE_SMOKE compact fallback' "$log"
         grep -F 'METEO_KDE_SMOKE compact finished' "$log"
+        grep -F 'METEO_KDE_SMOKE compact capture true' "$log"
+        test -s "$work/compact.png"
+        if [[ -n "${GITHUB_WORKSPACE:-}" ]]; then
+            mkdir -p "$GITHUB_WORKSPACE/panel-captures"
+            cp "$work/compact.png" "$GITHUB_WORKSPACE/panel-captures/$size.png"
+        fi
         if grep -F 'METEO_KDE_SMOKE compact échoué' "$log" || grep -F 'METEO_KDE_SMOKE compact fallback échoué' "$log"; then exit 1; fi
     fi
     sed '/org\.kde\.desktopcontainment\/contents\/ui\/main\.qml:63: TypeError: Property .isScreenUiReady. of object Plasma::Corona.*is not a function/d' "$log" > "$log.checked"
