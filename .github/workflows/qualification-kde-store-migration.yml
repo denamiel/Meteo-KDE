@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 22
     steps:
       - name: Dépendances natives et session de test
-        run: dnf -y install git curl gnupg2 nodejs plasma-workspace plasma-desktop plasma-sdk /usr/bin/kwin_wayland kf6-kirigami dbus-daemon dbus-tools glib2 mesa-dri-drivers libglvnd-glx glibc-langpack-fr shadow-utils util-linux
+        run: dnf -y install git curl gnupg2 nodejs plasma-workspace plasma-desktop plasma-sdk /usr/bin/kwin_wayland kf6-kirigami dbus-daemon dbus-tools glib2 mesa-dri-drivers libglvnd-glx glibc-langpack-fr shadow-utils util-linux libcap
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -42,6 +42,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Fedora installs KWin with file capabilities not in the container bounding set.
+          # The virtual compositor does not require realtime scheduling. Only this disposable runner.
+          kwin="$(readlink -f "$(command -v kwin_wayland)")"
+          getcap "$kwin"
+          if test -n "$(getcap "$kwin")"; then setcap -r "$kwin"; fi
+          test -z "$(getcap "$kwin")"
           useradd -m meteoqa
           archive="$(find candidate -name mirivue-meteo-portable.plasmoid -type f -print -quit)"
           test -n "$archive"

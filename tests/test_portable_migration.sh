@@ -16,7 +16,14 @@ export LIBGL_ALWAYS_SOFTWARE=1 QML_DISABLE_DISK_CACHE=1
 export http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9
 shellpid= kwinpid=
 cleanup() {
+  local rc=$?
   set +e
+  if [ "$rc" -ne 0 ]; then
+    for log in "$work"/*.log; do
+      echo "--- $log ---"
+      tail -n 40 "$log"
+    done
+  fi
   [ -z "$shellpid" ] || kill -TERM "$shellpid" 2>/dev/null
   [ -z "$kwinpid" ] || kill -TERM "$kwinpid" 2>/dev/null
 }
@@ -25,7 +32,7 @@ kwin_wayland --virtual --width 1280 --height 800 --socket "$WAYLAND_DISPLAY" --n
 kwinpid=$!
 for i in $(seq 1 50); do
   test ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" || break
-  kill -0 "$kwinpid"
+  kill -0 "$kwinpid" || { cat "$work/kwin.log"; exit 1; }
   sleep 1
 done
 test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
