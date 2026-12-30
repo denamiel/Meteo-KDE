@@ -1,5 +1,7 @@
 GeoNames geographical database — https://www.geonames.org/
 Source: https://download.geonames.org/export/dump/cities500.zip
+Additional inhabited localities: https://download.geonames.org/export/dump/FR.zip, GP.zip, MQ.zip, GF.zip, RE.zip and YT.zip (same directory).
 Creative Commons Attribution 4.0 International: https://creativecommons.org/licenses/by/4.0/
-Transformed into a compact offline city index (selected columns, rounded coordinates, compressed).
+Transformed into a compact offline catalogue (selected columns, rounded coordinates, administrative links to official communes, deduplication, compression).
+Snapshot produced 29 December 2026 for Mirivue Météo Windows 0.1.6; shared unchanged with KDE.
 The data is provided as is, without warranty of accuracy, timeliness or completeness.
