@@ -39,6 +39,7 @@ for entry in 'planar 350x480' 'planar 600x480' 'horizontal 600x480' 'horizontal 
     grep -F 'METEO_KDE_SMOKE panel configuration' "$log"
     grep -F 'METEO_KDE_SMOKE location search and selection' "$log"
     grep -F 'METEO_KDE_SMOKE shared catalogue Conflans' "$log"
+    grep -F 'METEO_PORTABLE_SMOKE Sainte-Clotilde' "$log"
     if [[ "$form" == horizontal ]]; then
         for mode in {1..7}; do grep -F "METEO_KDE_SMOKE compact combination $mode " "$log"; done
         grep -F 'METEO_KDE_SMOKE compact fallback' "$log"

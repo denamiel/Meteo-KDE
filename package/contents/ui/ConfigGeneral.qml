@@ -45,6 +45,7 @@ Kirigami.FormLayout {
         QQC2.ComboBox {id:matches;Layout.fillWidth:true;model:locator.results;textRole:"label";Accessible.name:"Résultats de la recherche"}
         QQC2.Button {text:"Choisir";enabled:matches.currentIndex>=0;onClicked:config.selectPlace(locator.results[matches.currentIndex])}
     }
+    QQC2.Label { visible:locator.results.length>0; textFormat:Text.RichText; text:"Lieux : <a href=\"https://open-meteo.com/en/docs/geocoding-api\">Open-Meteo</a> / <a href=\"https://www.geonames.org/\">GeoNames</a>"; onLinkActivated: link => Qt.openUrlExternally(link); Layout.fillWidth:true; wrapMode:Text.Wrap }
     QQC2.Label {visible:locator.searching || locator.searchMessage.length>0;text:locator.searching?"Recherche en ligne…":locator.searchMessage;wrapMode:Text.Wrap;Layout.fillWidth:true;Layout.preferredWidth:Kirigami.Units.gridUnit*20}
     QQC2.Button { text: locator.locating?"Annuler la localisation":"Me localiser"; onClicked: { if(locator.locating) {locator.cancelLocation();locationMessage="Localisation annulée."} else {locationMessage="Recherche via GeoClue…"; locator.locate()} } }
     QQC2.Label { text:"La recherche envoie uniquement le lieu saisi à Open-Meteo lorsque tu cliques sur Rechercher. « Me localiser » sollicite ponctuellement GeoClue. Aucun suivi permanent. Les coordonnées choisies sont conservées localement ; les prévisions restent indépendantes du service de recherche."; wrapMode:Text.Wrap; Layout.fillWidth:true; Layout.preferredWidth:Kirigami.Units.gridUnit*20 }

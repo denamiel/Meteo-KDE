@@ -19,10 +19,10 @@ for name in sorted(available_timezones()):
     initial=int(dt.datetime.fromtimestamp(start,UTC).astimezone(z).utcoffset().total_seconds())
     arr=[start,initial]
     # zdump reports both sides of each discontinuity, in UTC, including far-date sentinels.
-    raw=subprocess.check_output(["zdump","-v","-c","2024,2046",name],env=env,text=True)
+    raw=subprocess.check_output(["zdump","-V","-c","2024,2046",name],env=env,text=True)
     for line in raw.splitlines():
         match=re.match(r"^\S+\s+(.+?) UT = .*? gmtoff=(-?\d+)\s*$",line)
-        if not match:continue
+        if not match or not re.search(r" (?:202[4-9]|203[0-9]|204[0-5])$",match[1]):continue
         stamp=int(dt.datetime.strptime(match[1],"%a %b %d %H:%M:%S %Y").replace(tzinfo=UTC).timestamp())
         off=int(match[2])
         if start<stamp<end and off!=arr[-1]:arr.extend([stamp,off])

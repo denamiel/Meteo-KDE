@@ -40,5 +40,6 @@ function retry(header,now) {
 function fixture(q) {
     if(q==="Albertville") return parse({results:[{name:"Albertville",admin2:"Savoie",admin4:"Albertville",country:"France",latitude:45.67452,longitude:6.39061,elevation:346,timezone:"Europe/Paris"}]})
     if(q==="Conflans") return parse({results:[{name:"Conflans",admin2:"Savoie",admin4:"Albertville",country:"France",latitude:45.6669,longitude:6.3978,elevation:337,timezone:"Europe/Paris"}]})
+    if(q==="Sainte-Clotilde") return parse({results:[{name:"Sainte-Clotilde",admin1:"Réunion",admin2:"Réunion",admin4:"Saint-Denis",country_code:"RE",latitude:-20.90429,longitude:55.47826,elevation:133,timezone:"Indian/Reunion"}]})
     return []
 }

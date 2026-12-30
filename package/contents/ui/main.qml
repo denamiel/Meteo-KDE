@@ -117,9 +117,21 @@ PlasmoidItem {
                     if(found.parent==="Albertville" && qaSettings.cfg_altitude===337 && qaSettings.cfg_place==="Conflans" && qaSettings.cfg_latitude==="45.6669" && qaSettings.cfg_longitude==="6.3978" && qaSettings.cfg_timeZone==="Europe/Paris")
                         console.info("METEO_KDE_SMOKE shared catalogue Conflans")
                     else console.error("METEO_KDE_SMOKE shared catalogue échoué")
-                    qaSettings.destroy();qaSettings=null;phase=3
+                    attempts=0; qaSettings.searchPlace("Sainte-Clotilde"); phase=21
                 } else if(++attempts>25) {
                     console.error("METEO_KDE_SMOKE shared catalogue échoué")
+                    if(qaSettings) qaSettings.destroy()
+                    qaSettings=null;phase=3
+                }
+            } else if(phase===21) {
+                if(qaSettings && !qaSettings.locationSearching && qaSettings.locationResults.length>0) {
+                    var found=qaSettings.locationResults[0]; qaSettings.selectPlace(found)
+                    if(found.parent==="Saint-Denis" && qaSettings.cfg_place==="Sainte-Clotilde" && qaSettings.cfg_latitude==="-20.9043" && qaSettings.cfg_longitude==="55.4783" && qaSettings.cfg_altitude===133 && qaSettings.cfg_timeZone==="Indian/Reunion")
+                        console.info("METEO_PORTABLE_SMOKE Sainte-Clotilde")
+                    else console.error("METEO_KDE_SMOKE Sainte-Clotilde échoué")
+                    qaSettings.destroy();qaSettings=null;phase=3
+                } else if(++attempts>25) {
+                    console.error("METEO_KDE_SMOKE Sainte-Clotilde échoué")
                     if(qaSettings) qaSettings.destroy()
                     qaSettings=null;phase=3
                 }
