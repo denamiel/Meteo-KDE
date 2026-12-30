@@ -1,4 +1,4 @@
-%global commit c015412eac734507e6363677f1c3df45fe4bf0c7
+%global commit 4ca324023a659d782f71a1b91925de121855d9f2
 Name:           meteo-kde
 Version:        0.1.0
 Release:        0.13.rc13%{?dist}
