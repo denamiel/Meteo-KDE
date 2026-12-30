@@ -52,6 +52,9 @@ Kirigami.FormLayout {
     property alias cfg_showForecast: forecast.checked
     property alias cfg_showDecimals: decimals.checked
     property alias cfg_showDaylight: daylight.checked
+    property alias cfg_showPanelIcon: panelIcon.checked
+    property alias cfg_showPanelPlace: panelPlace.checked
+    property alias cfg_showPanelTemperature: panelTemperature.checked
     property alias cfg_backgroundMode: background.currentIndex
     property alias cfg_blurStrength: blurLevel.value
     readonly property string blurPercentageText: percentage.text
@@ -70,6 +73,10 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: forecast; text: "Afficher les prévisions" }
     QQC2.CheckBox { id: decimals; text: "Afficher les décimales" }
     QQC2.CheckBox { id: daylight; text: "Afficher la durée du jour" }
+    Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Barre des tâches" }
+    QQC2.CheckBox { id: panelIcon; text: "Icône météo"; checked: true; enabled: !checked || panelPlace.checked || panelTemperature.checked }
+    QQC2.CheckBox { id: panelPlace; text: "Nom du lieu"; checked: true; enabled: !checked || panelIcon.checked || panelTemperature.checked }
+    QQC2.CheckBox { id: panelTemperature; text: "Température"; checked: true; enabled: !checked || panelIcon.checked || panelPlace.checked }
     QQC2.ComboBox { id: background; Kirigami.FormData.label: "Fond du widget :"; model: ["Fond Plasma", "Aucun fond", "Verre dépoli"] }
     RowLayout {
         Kirigami.FormData.label: "Intensité du flou :"

@@ -1,7 +1,7 @@
 name: Mirivue Météo — recherche et localisation (sans publication)
 on:
   push:
-    branches: [codex/catalogue-commun]
+    branches: [codex/panneau-configurable]
   pull_request:
 permissions:
   contents: read
@@ -21,35 +21,35 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          base=cae10e0cae9b60c079930866169b466ae90cf281
+          base=7b8fe341d0d42b6c968fa866546a1b927367b3bf
           work=$(mktemp -d)
           mkdir -p "$work"/{SOURCES,BUILD,BUILDROOT,RPMS,SRPMS}
           git -c safe.directory="$GITHUB_WORKSPACE" archive --format=tar.gz --prefix="Meteo-KDE-$base/" "$base" > "$work/old.tar.gz"
-          # The RC11 spec pins the previously qualified RC11 source.
+          # The RC12 spec pins the previously qualified RC12 source.
           oldsource=$(git -c safe.directory="$GITHUB_WORKSPACE" show "$base:meteo-kde.spec" | awk '/^%global commit / {print $3}')
           git -c safe.directory="$GITHUB_WORKSPACE" archive --format=tar.gz --prefix="Meteo-KDE-$oldsource/" "$oldsource" > "$work/SOURCES/Meteo-KDE-$oldsource.tar.gz"
           git -c safe.directory="$GITHUB_WORKSPACE" show "$base:meteo-kde.spec" > "$work/old.spec"
           rpmbuild -bb --define "_topdir $work" "$work/old.spec"
-          old="$work/RPMS/x86_64/meteo-kde-0.1.0-0.11.rc11.fc45.x86_64.rpm"
+          old="$work/RPMS/x86_64/meteo-kde-0.1.0-0.12.rc12.fc45.x86_64.rpm"
           test -s "$old"
           dnf -y install "$old"
-          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' meteo-kde)" = '0.1.0-0.11.rc11.fc45.x86_64'
+          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' meteo-kde)" = '0.1.0-0.12.rc12.fc45.x86_64'
           # Qualify the exact release spec and its pinned source; reject unrelated source changes.
           source=$(awk '/^%global commit / {print $3}' meteo-kde.spec)
-          test "$source" = 'c015412eac734507e6363677f1c3df45fe4bf0c7'
+          test "$source" = '2ecbf07dabc75cf08e0d70f6273e7c3e4bfbb120'
           git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code "$source" HEAD -- . ':!meteo-kde.spec' ':!.github/workflows/qualification-location.yml'
           git -c safe.directory="$GITHUB_WORKSPACE" archive --format=tar.gz --prefix="Meteo-KDE-$source/" "$source" > "$work/SOURCES/Meteo-KDE-$source.tar.gz"
           cp meteo-kde.spec "$work/candidate.spec"
           rpmbuild -bb --define "_topdir $work" "$work/candidate.spec"
-          candidate="$work/RPMS/x86_64/meteo-kde-0.1.0-0.12.rc12.fc45.x86_64.rpm"
+          candidate="$work/RPMS/x86_64/meteo-kde-0.1.0-0.13.rc13.fc45.x86_64.rpm"
           test -s "$candidate"
           dnf -y upgrade "$candidate"
-          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' meteo-kde)" = '0.1.0-0.12.rc12.fc45.x86_64'
+          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' meteo-kde)" = '0.1.0-0.13.rc13.fc45.x86_64'
           rpm -V meteo-kde
           echo "350a1f5bae71a849ecabbdaee7358ba2b0d4478071ccd0a84b3165795a2991f4  /usr/share/plasma/plasmoids/org.denamiel.meteo/contents/locations/places.tsv.gz" | sha256sum -c
           echo CATALOGUE_WINDOWS_KDE_IDENTIQUE
           desktop-file-validate /usr/share/applications/org.denamiel.meteo-location.desktop
-          echo "Mise à niveau RC11 vers RC12, paquet et plugin natif vérifiés."
+          echo "Mise à niveau RC12 vers RC13, paquet et plugin natif vérifiés."
       - name: Régression des affichages Plasma avec module installé
         run: |
           # These scripts copy the checkout's package tree; use the installed, hash-verified catalogue.
