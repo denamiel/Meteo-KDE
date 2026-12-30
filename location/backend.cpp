@@ -25,9 +25,9 @@ void LocationBackend::search(const QString &query) {
 void LocationBackend::launchSearch() {
     m_activeQuery=m_query;
     if(m_query.trimmed().size()<2) {emit searchingChanged();return;}
-    const auto world=m_world,france=m_france; const auto query=m_query;
+    const auto world=m_world; const auto query=m_query;
     m_searchActive=true;
-    m_watcher.setFuture(QtConcurrent::run([world,france,query]{return Places::search(world,france,query);}));
+    m_watcher.setFuture(QtConcurrent::run([world,query]{return Places::search(world,query);}));
     emit searchingChanged();
 }
 void LocationBackend::locate() {

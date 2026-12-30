@@ -9,7 +9,6 @@
 class LocationBackend : public QObject {
     Q_OBJECT
     Q_PROPERTY(QUrl world READ world WRITE setWorld)
-    Q_PROPERTY(QUrl france READ france WRITE setFrance)
     Q_PROPERTY(bool searching READ searching NOTIFY searchingChanged)
     Q_PROPERTY(bool locating READ locating NOTIFY locatingChanged)
     Q_PROPERTY(QVariantList results READ results NOTIFY resultsChanged)
@@ -18,9 +17,7 @@ public:
     explicit LocationBackend(QObject *parent=nullptr);
     ~LocationBackend() override;
     QUrl world() const { return m_world; }
-    QUrl france() const {return m_france; }
     void setWorld(const QUrl &v){m_world=v;}
-    void setFrance(const QUrl &v){m_france=v;}
     bool searching() const {return m_searchActive;}
     bool locating() const {return m_locating;}
     QVariantList results() const {return m_results;}
@@ -39,7 +36,7 @@ private:
     void launchSearch();
     void endLocation();
     void failLocation(const QString &message);
-    QUrl m_world,m_france;
+    QUrl m_world;
     QFutureWatcher<Places::Result> m_watcher;
     QString m_query,m_activeQuery,m_searchMessage;
     QVariantList m_results;
