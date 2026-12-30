@@ -22,6 +22,7 @@ for entry in 'planar 350x480' 'planar 600x480' 'horizontal 600x480' 'horizontal 
     test "$rc" = 124 -o "$rc" = 0
     grep -E 'METEO_KDE_SMOKE sunrise sunset [0-9]+ h [0-9]{2} \(de [0-9]{2}:[0-9]{2} à [0-9]{2}:[0-9]{2}\)' "$log"
     grep -F 'METEO_KDE_SMOKE hourly 6' "$log"
+    grep -F 'METEO_KDE_SMOKE panel configuration' "$log"
     if [[ "$form" == horizontal ]]; then
         for mode in {1..7}; do grep -F "METEO_KDE_SMOKE compact combination $mode " "$log"; done
         grep -F 'METEO_KDE_SMOKE compact fallback' "$log"

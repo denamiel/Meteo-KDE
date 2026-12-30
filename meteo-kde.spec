@@ -1,4 +1,4 @@
-%global commit 4ca324023a659d782f71a1b91925de121855d9f2
+%global commit c015412eac734507e6363677f1c3df45fe4bf0c7
 Name:           meteo-kde
 Version:        0.1.0
 Release:        0.13.rc13%{?dist}
@@ -73,6 +73,7 @@ for form in planar horizontal; do
     grep -F 'METEO_KDE_SMOKE daylight' "widget-$form.log"
     grep -E 'METEO_KDE_SMOKE sunrise sunset [0-9]+ h [0-9]{2} \(de [0-9]{2}:[0-9]{2} à [0-9]{2}:[0-9]{2}\)' "widget-$form.log"
     grep -F 'METEO_KDE_SMOKE blur percentage' "widget-$form.log"
+    grep -F 'METEO_KDE_SMOKE panel configuration' "widget-$form.log"
     if [[ "$form" == horizontal ]]; then
         for mode in {1..7}; do grep -F "METEO_KDE_SMOKE compact combination $mode " "widget-$form.log"; done
         grep -F 'METEO_KDE_SMOKE compact finished' "widget-$form.log"

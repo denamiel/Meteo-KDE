@@ -80,6 +80,9 @@ PlasmoidItem {
                     if (percentOk && object.blurPercentageText === "55 %") console.info("METEO_KDE_SMOKE blur percentage")
                     else console.error("METEO_KDE_SMOKE pourcentage échoué")
                     if(Data.daylightMinutes(new Date(2026,11,28).getTime(),"45.68") > 500 && Data.daylightMinutes(new Date(2026,11,28).getTime(),"45.68") < 560) console.info("METEO_KDE_SMOKE daylight")
+                    object.cfg_showPanelIcon=false; object.cfg_showPanelPlace=true; object.cfg_showPanelTemperature=false
+                    if(!object.cfg_showPanelIcon && object.cfg_showPanelPlace && !object.cfg_showPanelTemperature) console.info("METEO_KDE_SMOKE panel configuration")
+                    else console.error("METEO_KDE_SMOKE panel configuration échouée")
                     object.cfg_showDecimals=true
                     if(object.cfg_showDecimals) {
                         Plasmoid.configuration.showDecimals=false
@@ -141,7 +144,7 @@ PlasmoidItem {
                         && mini.compactPlaceText==="Conflans" && mini.compactTemperatureText===root.temp(root.forecast.temperature)
                         && mini.compactTextFits && mini.width>=mini.implicitWidth-1)
                         console.info("METEO_KDE_SMOKE compact combination",mode,mini.width,mini.height,mini.compactPlaceText,mini.compactTemperatureText)
-                    else console.error("METEO_KDE_SMOKE compact échoué",mode,mini ? mini.width : -1,mini ? mini.implicitWidth : -1)
+                    else console.error("METEO_KDE_SMOKE compact échoué",mode,mini ? mini.width : -1,mini ? mini.implicitWidth : -1, mini ? mini.compactDiagnostics : "absent")
                 }
                 phase++
             } else if(phase===18) {
@@ -182,12 +185,13 @@ PlasmoidItem {
         readonly property bool compactIconVisible: panelWeatherIcon.visible
         readonly property bool compactPlaceVisible: panelLocation.visible
         readonly property bool compactTemperatureVisible: panelDegrees.visible
+        readonly property string compactDiagnostics: [panelWeatherIcon.visible, panelLocation.visible, panelDegrees.visible, panelLocation.width, panelLocation.contentWidth, panelLocation.truncated, panelDegrees.width, panelDegrees.contentWidth, panelDegrees.truncated, panelLocation.text, panelDegrees.text].join("|")
         readonly property string compactPlaceText: panelLocation.text
         readonly property string compactTemperatureText: panelDegrees.text
         readonly property bool compactTextFits: (!panelPlace || (!panelLocation.truncated && panelLocation.contentWidth <= panelLocation.width+1))
             && (!panelTemperature || (!panelDegrees.truncated && panelDegrees.contentWidth <= panelDegrees.width+1))
-        implicitWidth: panelContent.implicitWidth
-        implicitHeight: panelContent.implicitHeight
+        implicitWidth: Math.ceil(panelContent.implicitWidth)
+        implicitHeight: Math.ceil(panelContent.implicitHeight)
         // Plasma uses these hints, not just the implicit size, to allocate a panel applet.
         Layout.minimumWidth: vertical ? 0 : implicitWidth
         Layout.preferredWidth: implicitWidth
@@ -204,8 +208,8 @@ PlasmoidItem {
             columnSpacing: Kirigami.Units.smallSpacing
             rowSpacing: Kirigami.Units.smallSpacing
             anchors.centerIn: parent
-            width: Math.min(parent.width, implicitWidth)
-            height: Math.min(parent.height, implicitHeight)
+            width: Math.min(parent.width, Math.ceil(implicitWidth))
+            height: Math.min(parent.height, Math.ceil(implicitHeight))
             WeatherIcon {
                 id: panelWeatherIcon
                 visible: compact.panelIcon
@@ -225,7 +229,7 @@ PlasmoidItem {
                 wrapMode: Text.NoWrap
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                Layout.preferredWidth: Math.min(implicitWidth, Kirigami.Units.gridUnit * 12)
+                Layout.preferredWidth: Math.min(Math.ceil(implicitWidth)+2, Kirigami.Units.gridUnit * 12)
                 Layout.alignment: Qt.AlignVCenter
                 horizontalAlignment: compact.vertical ? Text.AlignHCenter : Text.AlignLeft
             }
@@ -234,7 +238,8 @@ PlasmoidItem {
                 visible: compact.panelTemperature
                 text: root.forecast ? (compact.vertical ? root.degree(root.forecast.temperature) : root.temp(root.forecast.temperature)) : "—"
                 Layout.fillWidth: compact.vertical
-                Layout.minimumWidth: compact.vertical ? 0 : implicitWidth
+                Layout.minimumWidth: compact.vertical ? 0 : Math.ceil(implicitWidth)+2
+                Layout.preferredWidth: Math.ceil(implicitWidth)+2
                 Layout.alignment: Qt.AlignVCenter
                 horizontalAlignment: compact.vertical ? Text.AlignHCenter : Text.AlignLeft
             }

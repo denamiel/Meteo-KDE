@@ -20,6 +20,10 @@ Les mises à jour sont ensuite distribuées par DNF.
 
 ## Installation locale (Plasma 6)
 
+Le code est commun aux distributions Plasma 6, mais depuis RC11 la recherche exige le module C++ Qt 6 `org.denamiel.meteolocation` compilé et installé dans les imports QML de la distribution. Le catalogue doit également être assemblé par `tools/assemble-places.py` (appelé par CMake). Le RPM Fedora 45 contient ces éléments ; une archive du plasmoïde seule ne suffit plus à l'installation complète. Les autres distributions ne disposent pas encore de paquet qualifié.
+
+Après installation du module natif compatible :
+
 ```sh
 kpackagetool6 --type Plasma/Applet --install meteo-kde.plasmoid
 ```
