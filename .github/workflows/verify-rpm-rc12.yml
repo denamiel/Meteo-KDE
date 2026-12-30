@@ -1,0 +1,101 @@
+name: Vérifier Mirivue Météo RC12 distribuée par COPR
+on:
+  push:
+    branches: [codex/verification-rpm-rc12]
+    paths: [.github/workflows/verify-rpm-rc12.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container: fedora:45
+    steps:
+      - name: Dépendances Fedora
+        run: dnf -y install git dnf5-plugins gnupg2 curl cmake gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtpositioning-devel 'pkgconfig(zlib)' nodejs plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth desktop-file-utils
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Vérifier provenance, dépôt et mise à niveau RC11 vers RC12
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/meteo-signed"
+          mkdir -p "$work"
+          cd "$work"
+          base=https://download.copr.fedorainfracloud.org/results/pdenams/Meteo-KDE
+          curl -fsSLo copr-key "$base/pubkey.gpg"
+          fpr=$(gpg --batch --show-keys --with-colons copr-key | awk -F: '$1=="fpr"{print tolower($10);exit}')
+          test "$fpr" = 35dbb9394413bcd130030609b5701172ca73390a
+          echo "COPR KEY $fpr"
+          rpm --import copr-key
+          mkdir rpmdb
+          rpm --dbpath "$work/rpmdb" --initdb
+          rpmkeys --dbpath "$work/rpmdb" --import copr-key
+          dnf -y copr enable pdenams/Meteo-KDE
+          repo=copr:copr.fedorainfracloud.org:pdenams:Meteo-KDE
+          dnf --repo="$repo" --refresh repoquery --qf '%{name} %{epoch} %{version} %{release} %{arch}' meteo-kde | tee repo-versions
+          grep -F '0.1.0 0.12.rc12.fc45 x86_64' repo-versions
+          candidate=meteo-kde-0.1.0-0.12.rc12.fc45.x86_64.rpm
+          old=meteo-kde-0.1.0-0.11.rc11.fc45.x86_64.rpm
+          dnf --repo="$repo" download "${candidate%.rpm}"
+          # Compare the repository download with the exact submitted build.
+          curl -fsSLo exact.rpm "$base/fedora-45-x86_64/11620681-meteo-kde/$candidate"
+          cmp exact.rpm "$candidate"
+          curl -fsSLo "$old" "$base/fedora-45-x86_64/11610976-meteo-kde/$old"
+          for file in "$old" "$candidate"; do
+            rpmkeys --dbpath "$work/rpmdb" --checksig --verbose "$file" | tee "$file.signature"
+            grep -Ei 'signature.*OK' "$file.signature"
+            ! grep -Ei 'NOKEY|NOT OK|BAD|NOTTRUSTED' "$file.signature"
+            test "$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' "$file").rpm" = "$file"
+            sha256sum "$file"
+          done
+          dnf -y --setopt=localpkg_gpgcheck=1 install "./$old"
+          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' meteo-kde)" = '0.1.0-0.11.rc11.fc45.x86_64'
+          node -e 'const p=require("/usr/share/plasma/plasmoids/org.denamiel.meteo/metadata.json").KPlugin; if(p.Name!=="Mirivue Météo" || p.Id!=="org.denamiel.meteo") process.exit(1)'
+          dnf -y --setopt=localpkg_gpgcheck=1 upgrade "./$candidate"
+          test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' meteo-kde)" = '0.1.0-0.12.rc12.fc45.x86_64'
+          rpm -V meteo-kde
+          echo '350a1f5bae71a849ecabbdaee7358ba2b0d4478071ccd0a84b3165795a2991f4  /usr/share/plasma/plasmoids/org.denamiel.meteo/contents/locations/places.tsv.gz' | sha256sum -c
+          echo CATALOGUE_WINDOWS_KDE_IDENTIQUE
+          desktop-file-validate /usr/share/applications/org.denamiel.meteo-location.desktop
+          node -e 'const p=require("/usr/share/plasma/plasmoids/org.denamiel.meteo/metadata.json").KPlugin; if(p.Name!=="Mirivue Météo" || p.Id!=="org.denamiel.meteo") process.exit(1)'
+          node -e 'const p=require("/usr/share/plasma/plasmoids/org.denamiel.meteo/metadata.json").KPlugin; if(p.Website!=="https://github.com/denamiel/Mirivue-Meteo") process.exit(1)'
+          echo COPR_RC12_SIGNED_UPGRADE_OK
+      - name: Vérifier la recherche sur les données du RPM et lancer le module installé
+        shell: bash
+        run: |
+          set -euo pipefail
+          source=$(awk '/^%global commit / {print $3}' meteo-kde.spec)
+          test "$source" = c015412eac734507e6363677f1c3df45fe4bf0c7
+          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code "$source" HEAD -- location tools location-data package tests
+          cmake -S location -B "$RUNNER_TEMP/build-location" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/build-location" --target test_places -j2
+          installed=/usr/share/plasma/plasmoids/org.denamiel.meteo
+          "$RUNNER_TEMP/build-location/test_places" "$installed/contents/locations"
+          export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME=generic QT_NO_XDG_DESKTOP_PORTAL=1 QT_FORCE_STDERR_LOGGING=1
+          export XDG_CURRENT_DESKTOP=KDE TZ=Europe/Paris
+          work="$RUNNER_TEMP/meteo-ui"
+          mkdir -p "$work"
+          cp -a "$installed" "$work/widget"
+          grep -F '<entry name="demoMode" type="Bool"><default>false' "$work/widget/contents/config/main.xml"
+          sed -i 's/<entry name="demoMode" type="Bool"><default>false/<entry name="demoMode" type="Bool"><default>true/' "$work/widget/contents/config/main.xml"
+          for form in planar horizontal; do
+            export XDG_RUNTIME_DIR=$(mktemp -d) XDG_CONFIG_HOME=$(mktemp -d) XDG_CACHE_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d)
+            chmod 700 "$XDG_RUNTIME_DIR"
+            log="$work/$form.log"
+            set +e
+            timeout --kill-after=5s 25s xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- plasmoidviewer -a "$work/widget" -l floating -f "$form" -s 600x480 > "$log" 2>&1
+            status=$?
+            set -e
+            cat "$log"
+            test "$status" = 124 -o "$status" = 0
+            grep -F 'METEO_KDE_SMOKE shared catalogue Conflans' "$log"
+            grep -F 'METEO_KDE_SMOKE location search and selection' "$log"
+            grep -E 'METEO_KDE_SMOKE sunrise sunset [0-9]+ h [0-9]{2} \(de [0-9]{2}:[0-9]{2} à [0-9]{2}:[0-9]{2}\)' "$log"
+            grep -F 'METEO_KDE_SMOKE hourly 6' "$log"
+            sed '/org\.kde\.desktopcontainment\/contents\/ui\/main\.qml:63: TypeError: Property .isScreenUiReady. of object Plasma::Corona.*is not a function/d' "$log" > "$log.checked"
+            ! grep -E 'Error loading QML file|Invalid property assignment|is not a type|Cannot assign|ReferenceError|TypeError|Binding loop|METEO_KDE_SMOKE .*échoué' "$log.checked"
+          done
+          echo COPR_RC12_SIGNED_PLASMA_OK
