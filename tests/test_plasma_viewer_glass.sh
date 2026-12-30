@@ -14,6 +14,7 @@ cp -a package "$work/widget"
 cp -a /usr/share/plasma/plasmoids/org.kde.desktopcontainment "$work/containment"
 python3 tests/prepare_viewer_glass.py "$work"
 kpackagetool6 --type Plasma/Applet -i "$work/containment"
+kpackagetool6 --type Plasma/Applet -i "$work/widget"
 install -Dpm 0644 data/meteo-kde.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/meteo-kde.svg"
 for render in opengl software; do
   if [[ "$render" == software ]]; then
@@ -23,7 +24,7 @@ for render in opengl software; do
   fi
   export QA_RENDER="$render"
   set +e
-  xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- timeout --signal=TERM 25s plasmoidviewer -c org.denamiel.meteo.qacontainment -a "$work/widget" -f planar -l floating -s 1000x600 >"$work/$render.log" 2>&1
+  xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- timeout --signal=TERM 25s plasmoidviewer -c org.denamiel.meteo.qacontainment -a org.denamiel.meteo -f planar -l floating -s 1000x600 >"$work/$render.log" 2>&1
   status=$?
   set -e
   cat "$work/$render.log"

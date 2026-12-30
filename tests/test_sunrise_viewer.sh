@@ -22,6 +22,8 @@ for entry in 'planar 350x480' 'planar 600x480' 'horizontal 600x480' 'horizontal 
     export XDG_RUNTIME_DIR="$work/runtime-$form-$size" XDG_CONFIG_HOME="$work/config-$form-$size" XDG_CACHE_HOME="$work/cache-$form-$size" XDG_DATA_HOME="$work/data-$form-$size"
     mkdir -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
     install -Dpm 0644 data/meteo-kde.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/meteo-kde.svg"
+    # Load by installed package ID: PluginLoader registers bundled translations using the requested name.
+    kpackagetool6 --type Plasma/Applet -i "$work/widget"
     log="$work/$form-$size.log"
     location=floating
     containment=org.kde.desktopcontainment
@@ -31,7 +33,7 @@ for entry in 'planar 350x480' 'planar 600x480' 'horizontal 600x480' 'horizontal 
     [[ "$size" != 280x32 ]] || containment=org.kde.panel
     rm -f "$work/compact.png"
     set +e
-    timeout --kill-after=5s 25s xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- plasmoidviewer -c "$containment" -a "$work/widget" -l "$location" -f "$form" -s "$size" > "$log" 2>&1
+    timeout --kill-after=5s 25s xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- plasmoidviewer -c "$containment" -a org.denamiel.meteo -l "$location" -f "$form" -s "$size" > "$log" 2>&1
     rc=$?
     set -e
     cat "$log"
