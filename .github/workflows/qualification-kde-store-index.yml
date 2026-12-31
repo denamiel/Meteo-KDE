@@ -1,0 +1,34 @@
+name: Mirivue Météo — recherche réelle dans KNewStuff
+on:
+  push:
+    branches: [codex/qualification-kde-store-index]
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    timeout-minutes: 18
+    steps:
+      - name: Installer le composant natif KDE et l’écran virtuel
+        run: dnf -y install git plasma-workspace plasma-desktop kf6-knewstuff kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth xdotool tesseract tesseract-langpack-eng dejavu-sans-fonts glibc-langpack-en shadow-utils util-linux
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tester le vrai dialogue Plasma et les deux recherches
+        shell: bash
+        run: |
+          set -euxo pipefail
+          rpm -q kf6-knewstuff plasma-workspace plasma-desktop
+          command -v knewstuff-dialog6
+          cat /usr/share/knsrcfiles/plasmoids.knsrc
+          useradd -m meteoqa
+          install -m 755 tests/test_store_discovery.sh /tmp/test_store_discovery.sh
+          dbus-uuidgen --ensure
+          runuser -u meteoqa -- env HOME=/home/meteoqa GITHUB_ACTIONS=true dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' bash /tmp/test_store_discovery.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recherche-native-knewstuff
+          path: /home/meteoqa/discovery/evidence/*
+          if-no-files-found: warn

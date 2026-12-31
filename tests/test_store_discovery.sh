@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Real upstream KNewStuff dialog; disposable CI profile only, never on a user's machine.
+set -euo pipefail
+test "${GITHUB_ACTIONS:-}" = true
+test "$(id -un)" = meteoqa
+work="$HOME/discovery"
+export XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_RUNTIME_DIR="$work/runtime"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR" "$work/evidence"
+chmod 700 "$XDG_RUNTIME_DIR"
+export QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software
+export QT_NO_XDG_DESKTOP_PORTAL=1 QT_FORCE_STDERR_LOGGING=1
+export QT_LOGGING_RULES='kf.newstuff.*=true'
+dbus-update-activation-environment HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_RUNTIME_DIR DISPLAY QT_QPA_PLATFORM XDG_SESSION_TYPE XDG_CURRENT_DESKTOP KDE_FULL_SESSION LANG LC_ALL LANGUAGE LIBGL_ALWAYS_SOFTWARE QT_NO_XDG_DESKTOP_PORTAL
+knewstuff-dialog6 plasmoids.knsrc >"$work/evidence/dialog.log" 2>&1 &
+pid=$!
+cleanup() {
+  set +e
+  tail -n 60 "$work/evidence/dialog.log"
+  kill "$pid" 2>/dev/null
+}
+trap cleanup EXIT
+capture() {
+  local name="$1"
+  python3 - "$work/evidence/$name.png" <<'PY'
+from PIL import ImageGrab
+import sys
+ImageGrab.grab().save(sys.argv[1])
+PY
+  tesseract "$work/evidence/$name.png" "$work/evidence/$name" -l eng --psm 11 2>/dev/null
+}
+win=''
+for i in $(seq 1 40); do
+  win="$(xdotool search --onlyvisible --pid "$pid" 2>/dev/null | tail -n 1 || true)"
+  if test -n "$win"; then break; fi
+  kill -0 "$pid"
+  sleep 1
+done
+test -n "$win"
+xdotool getwindowname "$win"
+xdotool windowmove "$win" 0 0
+xdotool windowsize "$win" 1260 870
+xdotool windowfocus --sync "$win"
+sleep 15
+capture startup
+cat "$work/evidence/startup.txt"
+search() {
+  local term="$1"
+  xdotool windowfocus --sync "$win"
+  xdotool key ctrl+f
+  sleep 1
+  xdotool key ctrl+a
+  xdotool type --clearmodifiers "$term"
+  xdotool key Return
+  # The upstream SearchField triggers search on acceptance, not each keystroke.
+  sleep 12
+}
+found() { grep -Eiq 'Mirivue[[:space:]]+M[eé]t[eé]o' "$work/evidence/$1.txt"; }
+search Mirivue
+for i in $(seq 1 8); do
+  capture name
+  if found name; then break; fi
+  sleep 3
+done
+cat "$work/evidence/name.txt"
+found name
+echo METEO_KNEWSTUFF_NAME_VISIBLE
+search weather
+for i in $(seq 1 10); do
+  capture "weather-$i"
+  if found "weather-$i" && grep -iq weather "$work/evidence/weather-$i.txt"; then
+    cat "$work/evidence/weather-$i.txt"
+    # Retain exact evidence of independent native keyword search.
+    cp "$work/evidence/weather-$i.png" "$work/evidence/weather.png"
+    cp "$work/evidence/weather-$i.txt" "$work/evidence/weather.txt"
+    echo METEO_KNEWSTUFF_WEATHER_VISIBLE
+    exit 0
+  fi
+  # Scroll the actual grid if the recently published entry is below the viewport.
+  xdotool mousemove 800 600 click 5 click 5 click 5
+  sleep 3
+done
+cat "$work/evidence/weather-10.txt"
+exit 1
