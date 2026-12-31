@@ -6,7 +6,7 @@ Archive candidate exacte : [run Fedora 52865524387](https://github.com/denamiel/
 ## Intitulé et catégorie
 
 - Nom exact : **Mirivue Météo**
-- Catégorie : applets Plasma 6, météo/environnement (valider le libellé et l'indexation de KDE Store avant de publier).
+- Catégorie : **Plasma 6 Weather (ID 712)** sous Plasma 6 Extensions (705). Vérifié via [catalogue OCS public](https://api.kde-look.org/ocs/v1/content/categories) et [configuration KDE KNewStuff](https://github.com/KDE/plasma-workspace/blob/master/components/shellprivate/plasmoids.knsrc), qui cible Plasma 6 Extensions. Le filtre search=weather dans 712 renvoie actuellement des applets météo. Vérifier la découverte de Mirivue après publication, pas avant.
 - Description courte EN : A clean weather widget for KDE Plasma 6 with configurable panel display and worldwide place search.
 - Description courte FR : Un widget météo épuré pour KDE Plasma 6, avec recherche mondiale de lieux et affichage configurable dans la barre des tâches.
 - Mots-clés naturels si champ disponible : weather, météo, forecast, Plasma, panel, temperature.
@@ -67,7 +67,7 @@ Première édition portable pour KDE Store, sans module C++ externe : recherche 
 ## Avant mise en ligne
 
 - Établir la liste des versions exactes validées sur ce fichier (requalification Arch/Ubuntu en cours).
-- Valider les tests QtPositioning réel indisponible et recherche anglaise, examiner les captures stables véritables (pas de maquette).
+- QtPositioning réel et service système indisponible validés, module réellement chargé (`source.valid=true`), repli explicite sans blocage, recherche EN six requêtes, 3 MET, [CI 52873625291](https://github.com/denamiel/Meteo-KDE/actions/runs/52873625291). Quatre captures stables réelles FR/EN quotidiennes et horaires examinées (données d'illustration, [CI 52873800344](https://github.com/denamiel/Meteo-KDE/actions/runs/52873800344), artefact 18292410504) ; les contrôles du visualiseur seront masqués avant de choisir les images finales.
 - Vérifier les champs, la licence et la catégorie KDE Store ; utiliser le compte éditeur denamiel déjà actif, sans créer de nouveau compte.
 - Présenter à Pascal la version, les résultats et le lien vers la fiche préparée, demander sa décision de publication.
 - Après accord, publier l'archive exacte, vérifier téléchargement et SHA-256, puis recherche web et KNewStuff par Mirivue, météo et weather. Ne pas promettre un classement ni une indexation immédiate.
