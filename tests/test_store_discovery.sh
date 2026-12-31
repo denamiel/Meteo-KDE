@@ -47,12 +47,25 @@ cat "$work/evidence/startup.txt"
 search() {
   local term="$1"
   xdotool windowfocus --sync "$win"
-  xdotool key ctrl+f
+  # Actual 1260x870 dialog screenshot from the first run showed Ctrl+F left
+  # the grid focused and the visible top-right search field empty.
+  # Click that native field directly; confirm the text before accepting.
+  xdotool mousemove 1150 23 click 1
   sleep 1
   xdotool key ctrl+a
-  xdotool type --clearmodifiers "$term"
+  xdotool type --clearmodifiers --delay 100 "$term"
+  sleep 1
+  capture "input-$term"
+  python3 - "$work/evidence/input-$term.png" "$work/evidence/input-$term-field.png" <<'PY'
+from PIL import Image
+import sys
+Image.open(sys.argv[1]).crop((1054, 5, 1255, 40)).resize((603,105)).save(sys.argv[2])
+PY
+  tesseract "$work/evidence/input-$term-field.png" stdout -l eng --psm 7 2>/dev/null | tee "$work/evidence/input-$term-field.txt"
+  grep -iq "$term" "$work/evidence/input-$term-field.txt"
   xdotool key Return
-  # The upstream SearchField triggers search on acceptance, not each keystroke.
+  xdotool mousemove 12 880
+  # Wait for the live provider to return independently for each term.
   sleep 12
 }
 found() { grep -Eiq 'Mirivue[[:space:]]+M[eé]t[eé]o' "$work/evidence/$1.txt"; }
@@ -66,7 +79,7 @@ cat "$work/evidence/name.txt"
 found name
 echo METEO_KNEWSTUFF_NAME_VISIBLE
 search weather
-for i in $(seq 1 10); do
+for i in $(seq 1 22); do
   capture "weather-$i"
   if found "weather-$i" && grep -iq weather "$work/evidence/weather-$i.txt"; then
     cat "$work/evidence/weather-$i.txt"
@@ -77,8 +90,8 @@ for i in $(seq 1 10); do
     exit 0
   fi
   # Scroll the actual grid if the recently published entry is below the viewport.
-  xdotool mousemove 800 600 click 5 click 5 click 5
+  xdotool mousemove 800 600 click 5 click 5
   sleep 3
 done
-cat "$work/evidence/weather-10.txt"
+cat "$work/evidence/weather-22.txt"
 exit 1
