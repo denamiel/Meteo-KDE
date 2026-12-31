@@ -1,0 +1,40 @@
+name: Mirivue Météo — captures réelles pour la fiche Store
+on:
+  push:
+    branches: [codex/kde-store-captures]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    timeout-minutes: 18
+    steps:
+      - name: Composants Plasma et capture écran
+        run: dnf -y install git plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth glibc-langpack-en glibc-langpack-fr unzip xdotool ImageMagick
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-validation
+          run-id: 52865524387
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Capturer les vues quotidiennes et horaires du même candidat
+        run: |
+          set -euo pipefail
+          archive="$(find candidate -name mirivue-meteo-portable.plasmoid -type f -print -quit)"
+          printf '%s  %s\n' '3c85fbff8832ba648c017cec274489a05269f7896cd05c2fdc3b92411524287c' "$archive" | sha256sum -c -
+          mv package source-package
+          mkdir package
+          unzip -q "$archive" -d package
+          dbus-uuidgen --ensure
+          bash tests/capture_store_card.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-real-captures
+          path: captures/*.png
+          if-no-files-found: warn
