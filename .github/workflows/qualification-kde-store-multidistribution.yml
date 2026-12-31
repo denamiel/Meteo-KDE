@@ -42,11 +42,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Vérifier correspondance des sources au candidat Fedora
-        run: git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code c0881e333bee40fbe1d941a636145deb9a0036bc HEAD -- package tests tools po
+        run: git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code 2093c8f08dadea9bdc9da08d0c61bba6e3ac61ed HEAD -- package tests tools po
       - uses: actions/download-artifact@v4
         with:
           name: portable-validation
-          run-id: 52841568716
+          run-id: 52865524387
           github-token: ${{ github.token }}
           path: candidate
       - name: Installer l'archive identique sans dépendance spécifique
@@ -56,7 +56,7 @@ jobs:
           dbus-uuidgen --ensure
           archive="$(find candidate -name mirivue-meteo-portable.plasmoid -type f -print -quit)"
           test -n "$archive"
-          sha256sum "$archive"
+          printf '%s  %s\n' '3c85fbff8832ba648c017cec274489a05269f7896cd05c2fdc3b92411524287c' "$archive" | sha256sum -c -
           export XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)"
           export XDG_RUNTIME_DIR="$(mktemp -d)"
           chmod 700 "$XDG_RUNTIME_DIR"
