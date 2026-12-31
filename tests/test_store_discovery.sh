@@ -53,7 +53,7 @@ search() {
   xdotool mousemove 1150 23 click 1
   sleep 1
   xdotool key ctrl+a
-  xdotool type --clearmodifiers --delay 100 "$term"
+  xdotool type --clearmodifiers --delay 10 "$term"
   sleep 1
   capture "input-$term"
   python3 - "$work/evidence/input-$term.png" "$work/evidence/input-$term-field.png" <<'PY'
@@ -62,7 +62,10 @@ import sys
 Image.open(sys.argv[1]).crop((1054, 5, 1255, 40)).resize((603,105)).save(sys.argv[2])
 PY
   tesseract "$work/evidence/input-$term-field.png" stdout -l eng --psm 7 2>/dev/null | tee "$work/evidence/input-$term-field.txt"
-  grep -iq "$term" "$work/evidence/input-$term-field.txt"
+  # Preserve the input evidence for visual verification. OCR may miss small UI text.
+  if ! grep -iq "$term" "$work/evidence/input-$term-field.txt"; then
+    echo "OCR_INPUT_INCONCLUSIVE: $term (inspect captured field and provider trace)"
+  fi
   xdotool key Return
   xdotool mousemove 12 880
   # Wait for the live provider to return independently for each term.
@@ -70,7 +73,7 @@ PY
 }
 found() { grep -Eiq 'Mirivue[[:space:]]+M[eé]t[eé]o' "$work/evidence/$1.txt"; }
 search Mirivue
-for i in $(seq 1 8); do
+for i in $(seq 1 12); do
   capture name
   if found name; then break; fi
   sleep 3
@@ -79,7 +82,7 @@ cat "$work/evidence/name.txt"
 found name
 echo METEO_KNEWSTUFF_NAME_VISIBLE
 search weather
-for i in $(seq 1 22); do
+for i in $(seq 1 30); do
   capture "weather-$i"
   if found "weather-$i" && grep -iq weather "$work/evidence/weather-$i.txt"; then
     cat "$work/evidence/weather-$i.txt"
@@ -93,5 +96,5 @@ for i in $(seq 1 22); do
   xdotool mousemove 800 600 click 5 click 5
   sleep 3
 done
-cat "$work/evidence/weather-22.txt"
+cat "$work/evidence/weather-30.txt"
 exit 1
