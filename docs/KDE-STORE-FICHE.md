@@ -23,7 +23,7 @@ Mirivue Météo is a clean, lightweight weather widget for KDE Plasma. Add it to
 - Choose the standard Plasma background, transparency or frosted glass (when supported).
 - French and English interfaces follow the Plasma language, with English as fallback.
 
-Free for non-commercial use. No account, API key or Home Assistant required. Internet access required for forecasts and place search. QtPositioning is optional; search and manual coordinates work without it. Designed for Plasma 6; list verified versions below after final qualification.
+Free for non-commercial use. No account, API key or Home Assistant required. Internet access required for forecasts and place search. QtPositioning is optional; search and manual coordinates work without it. Tested with Plasma 6.6.7 and 6.8.4 in Ubuntu 26.04, Fedora 45 and Arch Linux test environments. Other versions are not yet independently verified.
 
 Weather forecasts from MET Norway. Place search powered by Open-Meteo and GeoNames (CC BY 4.0). Sunrise and sunset are calculated for an unobstructed horizon. Time-zone transitions from the IANA Time Zone Database. Weather symbols by Yr (MIT).
 
@@ -37,7 +37,7 @@ Mirivue Météo est un widget météo épuré et léger pour KDE Plasma. Sur le 
 - Fond Plasma, transparent ou verre dépoli selon les possibilités du bureau.
 - Interface française et anglaise, automatiquement selon la langue de Plasma.
 
-Gratuit pour un usage non commercial. Aucun compte, clé d'API ou Home Assistant nécessaire. Connexion Internet requise pour les prévisions et la recherche de lieux. QtPositioning est facultatif. Compatible avec Plasma 6 : préciser les versions effectivement testées après qualification.
+Gratuit pour un usage non commercial. Aucun compte, clé d'API ou Home Assistant nécessaire. Connexion Internet requise pour les prévisions et la recherche de lieux. QtPositioning est facultatif. Testé avec Plasma 6.6.7 et 6.8.4 dans des environnements de qualification Ubuntu 26.04, Fedora 45 et Arch Linux. Les autres versions n'ont pas encore été vérifiées indépendamment.
 
 Prévisions MET Norway ; recherche Open-Meteo et GeoNames (CC BY 4.0) ; fuseaux IANA ; icônes Yr (MIT). Les heures du soleil sont calculées sans tenir compte du relief.
 
@@ -66,7 +66,7 @@ Première édition portable pour KDE Store, sans module C++ externe : recherche 
 
 ## Avant mise en ligne
 
-- Établir la liste des versions exactes validées sur ce fichier (requalification Arch/Ubuntu en cours).
+- **Qualification du même fichier 0.2.0 réussie** : Fedora 45 Plasma 6.8.4, Arch Linux Plasma 6.8.4, Ubuntu 26.04 Plasma 6.6.7. [Fedora](https://github.com/denamiel/Meteo-KDE/actions/runs/52865524387), [Arch et Ubuntu](https://github.com/denamiel/Meteo-KDE/actions/runs/52873540743). Installation/désinstallation, vérification SHA-256, deux langues, quatre tailles, sept combinaisons de panneau, rendu verre dépoli et repli logiciel ont passé les tests. Les composants KDE sont réels dans des conteneurs GitHub Actions ; cela ne signifie pas que chaque distribution ou version de Plasma a été testée intégralement.
 - QtPositioning réel et service système indisponible validés, module réellement chargé (`source.valid=true`), repli explicite sans blocage, recherche EN six requêtes, 3 MET, [CI 52873625291](https://github.com/denamiel/Meteo-KDE/actions/runs/52873625291). Quatre captures stables réelles FR/EN quotidiennes et horaires examinées (données d'illustration, [CI 52873800344](https://github.com/denamiel/Meteo-KDE/actions/runs/52873800344), artefact 18292410504) ; les contrôles du visualiseur seront masqués avant de choisir les images finales.
 - Vérifier les champs, la licence et la catégorie KDE Store ; utiliser le compte éditeur denamiel déjà actif, sans créer de nouveau compte.
 - Présenter à Pascal la version, les résultats et le lien vers la fiche préparée, demander sa décision de publication.
