@@ -19,7 +19,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: portable-validation
-          run-id: 52841568716
+          run-id: 52865524387
           github-token: ${{ github.token }}
           path: candidate
       - name: Installer le vrai RPM RC13 signé dans le conteneur
@@ -51,7 +51,7 @@ jobs:
           useradd -m meteoqa
           archive="$(find candidate -name mirivue-meteo-portable.plasmoid -type f -print -quit)"
           test -n "$archive"
-          sha256sum "$archive"
+          printf '%s  %s\n' '3c85fbff8832ba648c017cec274489a05269f7896cd05c2fdc3b92411524287c' "$archive" | sha256sum -c -
           install -m 644 "$archive" /tmp/mirivue-meteo-portable.plasmoid
           install -m 755 tests/test_portable_migration.sh /tmp/test_portable_migration.sh
           dbus-uuidgen --ensure
