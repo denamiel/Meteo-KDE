@@ -1,7 +1,7 @@
 name: Mirivue Météo — captures réelles pour la fiche Store
 on:
   push:
-    branches: [codex/kde-store-captures]
+    branches: [codex/captures-meteo-clair-sombre]
 permissions:
   contents: read
   actions: read
@@ -9,10 +9,10 @@ jobs:
   captures:
     runs-on: ubuntu-latest
     container: fedora:45
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - name: Composants Plasma et capture écran
-        run: dnf -y install git plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth glibc-langpack-en glibc-langpack-fr unzip xdotool ImageMagick
+        run: dnf -y install git plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth glibc-langpack-en glibc-langpack-fr breeze plasma-workspace-wallpapers unzip xdotool ImageMagick
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -35,6 +35,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: store-real-captures
+          name: store-real-captures-themes
           path: captures/*.png
           if-no-files-found: warn

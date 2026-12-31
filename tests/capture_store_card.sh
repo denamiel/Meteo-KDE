@@ -22,17 +22,24 @@ assert s.count(needle)==1
 s=s.replace(needle,'console.info("METEO_SCREENSHOT_READY", root.english, root.hourly)')
 main.write_text(s)
 PY
+for theme in light dark; do
 for lang in fr en; do
   for mode in daily hourly; do
-    profile="$work/$lang-$mode"
+    profile="$work/$theme-$lang-$mode"
     mkdir -p "$profile"
     export XDG_RUNTIME_DIR="$profile/runtime" XDG_CONFIG_HOME="$profile/config" XDG_CACHE_HOME="$profile/cache" XDG_DATA_HOME="$profile/data"
     mkdir -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
+    scheme=BreezeLight
+    plasma_theme=breeze-light
+    if [[ "$theme" == dark ]]; then scheme=BreezeDark; plasma_theme=breeze-dark; fi
+    if [[ -f "/usr/share/color-schemes/$scheme.colors" ]]; then cp "/usr/share/color-schemes/$scheme.colors" "$XDG_CONFIG_HOME/kdeglobals"; fi
+    kwriteconfig6 --file kdeglobals --group General --key ColorScheme "$scheme"
+    kwriteconfig6 --file plasmarc --group Theme --key name "$plasma_theme"
     cp -a "$work/widget" "$profile/widget"
     if [[ "$mode" == hourly ]]; then sed -i 's/property bool hourly: false/property bool hourly: true/' "$profile/widget/contents/ui/main.qml"; fi
     if [[ "$lang" == fr ]]; then export LANG=fr_FR.UTF-8 LC_ALL=fr_FR.UTF-8 LANGUAGE=fr; else export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en; fi
     kpackagetool6 --type Plasma/Applet -i "$profile/widget"
-    export STORE_CAPTURE="$PWD/captures/$lang-$mode.png" VIEW_LOG="$profile/viewer.log"
+    export STORE_CAPTURE="$PWD/captures/$theme-$lang-$mode.png" VIEW_LOG="$profile/viewer.log"
     xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- bash -c '
       set -euo pipefail
       plasmoidviewer -a org.denamiel.meteo -f planar -l floating -s 520x530 >"$VIEW_LOG" 2>&1 &
@@ -64,4 +71,6 @@ assert len(im.getcolors(10000000))>100, "empty image"
 print("METEO_STORE_CAPTURE_OK",im.size)
 PY
   done
+done
+
 done
