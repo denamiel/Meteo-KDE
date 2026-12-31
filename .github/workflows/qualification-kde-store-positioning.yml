@@ -1,0 +1,37 @@
+name: Mirivue Météo — recherche anglaise et QtPositioning réel
+on:
+  push:
+    branches: [codex/kde-store-reseau]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  positioning:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    timeout-minutes: 18
+    steps:
+      - name: Installer les composants Plasma et QtPositioning réels
+        run: |
+          dnf -y install git plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth glibc-langpack-en glibc-langpack-fr unzip qt6-qtpositioning
+          rpm -q qt6-qtpositioning
+          rpm -ql qt6-qtpositioning | grep -Ei 'geoclue|QtPositioning'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-validation
+          run-id: 52865524387
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Vérifier et utiliser l'archive exacte
+        run: |
+          set -euo pipefail
+          archive="$(find candidate -name mirivue-meteo-portable.plasmoid -type f -print -quit)"
+          printf '%s  %s\n' '3c85fbff8832ba648c017cec274489a05269f7896cd05c2fdc3b92411524287c' "$archive" | sha256sum -c -
+          mv package source-package
+          mkdir package
+          unzip -q "$archive" -d package
+          dbus-uuidgen --ensure
+          bash tests/test_portable_network_en_position.sh

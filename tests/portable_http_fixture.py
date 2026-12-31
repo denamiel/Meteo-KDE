@@ -1,11 +1,39 @@
 #!/usr/bin/env python3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json,pathlib,sys,time,urllib.parse,threading
+import json,pathlib,sys,time,urllib.parse,threading,datetime,email.utils
 portfile,logfile=map(pathlib.Path,sys.argv[1:3])
 lock=threading.Lock()
+weather_calls=0
+last_modified=email.utils.formatdate(time.time()-120,usegmt=True)
+def forecast():
+    now=datetime.datetime.now(datetime.timezone.utc).replace(minute=0,second=0,microsecond=0)
+    rows=[]
+    for i in range(144):
+        rows.append({"time":(now+datetime.timedelta(hours=i)).isoformat().replace("+00:00","Z"),"data":{
+          "instant":{"details":{"air_temperature":8,"air_pressure_at_sea_level":1012,"relative_humidity":50,"wind_speed":1,"wind_from_direction":180}},
+          "next_1_hours":{"summary":{"symbol_code":"cloudy"}},"next_6_hours":{"summary":{"symbol_code":"cloudy"},"details":{"air_temperature_min":6,"air_temperature_max":9}}
+        }})
+    return {"properties":{"meta":{"units":{"air_temperature":"celsius","wind_speed":"m/s"}},"timeseries":rows}}
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        params=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        global weather_calls
+        url=urllib.parse.urlsplit(self.path)
+        params=urllib.parse.parse_qs(url.query)
+        if url.path.startswith("/weatherapi/"):
+            with lock:
+                weather_calls+=1
+                call=weather_calls
+                with logfile.open("a") as out:out.write(json.dumps({"weather":call,"params":params,"userAgent":self.headers.get("User-Agent"),"modified":self.headers.get("If-Modified-Since"),"accept":self.headers.get("Accept")})+"\n")
+            status=200 if call==1 else 304 if call==2 and self.headers.get("If-Modified-Since")==last_modified else 429 if call==3 else 400
+            body=json.dumps(forecast()).encode() if status==200 else b""
+            self.send_response(status)
+            self.send_header("Content-Type","application/json")
+            self.send_header("Expires",email.utils.formatdate(time.time()+3600,usegmt=True))
+            if status==200:self.send_header("Last-Modified",last_modified)
+            if status==429:self.send_header("Retry-After","1800")
+            self.send_header("Content-Length",str(len(body)));self.end_headers()
+            if body:self.wfile.write(body)
+            return
         q=params.get("name",[""])[0]
         with lock:
             with logfile.open("a") as out:out.write(json.dumps(params,ensure_ascii=False)+"\n")
