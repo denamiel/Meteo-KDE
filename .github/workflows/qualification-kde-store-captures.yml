@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Composants Plasma et capture écran
-        run: dnf -y install git plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth glibc-langpack-en glibc-langpack-fr breeze plasma-workspace-wallpapers unzip xdotool ImageMagick
+        run: dnf -y install git plasma-workspace plasma-desktop plasma-sdk kf6-kirigami dbus-daemon dbus-tools glib2 python3 python3-pillow mesa-dri-drivers libglvnd-glx xorg-x11-server-Xvfb xorg-x11-xauth glibc-langpack-en glibc-langpack-fr plasma-breeze plasma-breeze-qt6 unzip xdotool ImageMagick
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
