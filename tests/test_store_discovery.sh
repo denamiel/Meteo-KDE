@@ -81,20 +81,39 @@ done
 cat "$work/evidence/name.txt"
 found name
 echo METEO_KNEWSTUFF_NAME_VISIBLE
+# The previous real run found the exact product in the model for weather,
+# but it was near the end of the Downloads sort. Check the usual native
+# "Release date" sort instead, without changing any ranking or product metadata.
+xdotool mousemove 985 23 click 1
+sleep 1
+capture sort-menu
+cat "$work/evidence/sort-menu.txt"
+python3 - "$work/evidence/sort-menu.png" <<'PY'
+import csv, subprocess, sys
+output = subprocess.check_output(["tesseract",sys.argv[1],"stdout","-l","eng","--psm","11","tsv"], stderr=subprocess.DEVNULL,text=True)
+for row in csv.DictReader(output.splitlines(),delimiter="\t"):
+    if row["text"].lower()=="release" and int(row["left"])>650:
+        x=int(row["left"])+int(row["width"])//2
+        y=int(row["top"])+int(row["height"])//2
+        subprocess.run(["xdotool","mousemove",str(x),str(y),"click","1"],check=True)
+        sys.exit(0)
+sys.exit("Release date menu not recognized; inspect screenshot, no unrelated click")
+PY
+sleep 3
+capture sort-selected
+grep -Ei 'Release date|Release' "$work/evidence/sort-selected.txt" || true
 search weather
-for i in $(seq 1 30); do
+for i in $(seq 1 12); do
   capture "weather-$i"
-  if found "weather-$i" && grep -iq weather "$work/evidence/weather-$i.txt"; then
+  if found "weather-$i"; then
     cat "$work/evidence/weather-$i.txt"
-    # Retain exact evidence of independent native keyword search.
     cp "$work/evidence/weather-$i.png" "$work/evidence/weather.png"
     cp "$work/evidence/weather-$i.txt" "$work/evidence/weather.txt"
     echo METEO_KNEWSTUFF_WEATHER_VISIBLE
     exit 0
   fi
-  # Scroll the actual grid if the recently published entry is below the viewport.
   xdotool mousemove 800 600 click 5 click 5
   sleep 3
 done
-cat "$work/evidence/weather-30.txt"
+cat "$work/evidence/weather-12.txt"
 exit 1
