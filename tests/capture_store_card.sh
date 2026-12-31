@@ -43,7 +43,10 @@ for lang in fr en; do
       sleep 2
       wid=$(xdotool search --onlyvisible --pid "$pid" | head -n 1)
       test -n "$wid"
+      # The viewer's own eye button hides its QA controls. It is not part of the widget.
+      xdotool mousemove --window "$wid" 460 502 click 1
       xdotool mousemove 1200 780
+      sleep 1
       import -window "$wid" "$STORE_CAPTURE"
       test -s "$STORE_CAPTURE"
     '
